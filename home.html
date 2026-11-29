@@ -234,6 +234,11 @@
       <span class="choice-name">STAFF LIVE</span>
       <span class="choice-sub">Who's using the app right now</span>
     </a>
+    <a class="choice" data-page="__owner" href="/money.html">
+      <svg width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3"/><path d="M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></svg>
+      <span class="choice-name">MY MONEY</span>
+      <span class="choice-sub">My salary, spends, savings &amp; reminders</span>
+    </a>
   </div>
   <div class="no-pages" id="noPages" hidden><b>No pages yet</b>The owner has to give you access to pages before you can use them.</div>
 
@@ -304,6 +309,9 @@
     });
     if (!shown) document.getElementById('noPages').hidden = false;
   }
+  // My Money is personal — only employee 74 sees the tile (not other owners / admin login)
+  const mm = document.querySelector('.choice[href="/money.html"]');
+  if (mm && String(me.id) !== '74') mm.hidden = true;
   document.getElementById('chooser').classList.add('ready');
   if (isOwner) staffAccess();
 })();

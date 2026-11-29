@@ -2160,6 +2160,10 @@ app.use('/api/admin', requireAdmin);
 const PAYROLL_BASE_URL = `http://127.0.0.1:${process.env.PORT || 3000}/payroll`;
 const PAYROLL_HEADERS = { 'x-internal-key': INTERNAL_KEY };
 
+// My Money (/money.html) — employee 74's personal salary, incentive, expenses, savings, reminders (/api/admin/money/*)
+require('./my-money').registerMoney({ app, db, fetchPayroll, PAYROLL_BASE_URL, pushToAlias, nowISTParts })
+  .init().catch(err => console.error('❌ My Money init failed:', err.message));
+
 // GET /api/salary-wake — fired the instant the Salary tab is opened, before
 // we know which employee to load. Free-tier Render dynos spin down when
 // idle, so this kicks the Payroll app's dyno awake in the background (not
