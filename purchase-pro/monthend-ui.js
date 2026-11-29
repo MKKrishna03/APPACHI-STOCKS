@@ -64,7 +64,7 @@
             <td class="mono" style="text-align:right" data-sort="${r.money}">${Math.abs(r.money) > 0.004 ? `${r.money < 0 ? 'Adv ' : ''}${rs(Math.abs(r.money))}` : '—'}${Math.abs(r.weight) > 0.0005 ? `<div class="dim">${gm(r.weight)}</div>` : ''}</td>
           </tr>`).join('') || `<tr><td colspan="${COLS.length + 4}"><div class="empty"><b>No supplier activity in ${esc(monthName(ui.month))}</b></div></td></tr>`}</tbody>
       </table></div>
-      <div class="dim" style="font-size:12px;margin-top:10px">Statement ✓ = the supplier's balance was confirmed for this month end (Supplier Ledger → Check monthly statement or Confirm balance). Items ticked Verified in Checker count as done.</div>`;
+`;
 
     if (allOk && !d.locked) { // celebrate once per firm + month on this device
       const k = `pp_trophy_${S.firm}_${ui.month}`;

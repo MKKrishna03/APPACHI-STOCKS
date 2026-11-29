@@ -86,7 +86,6 @@
         <div class="card stat"><div class="stat-n">${openList.length} <small class="stat-sub">${openWt.toFixed(3)} g</small></div><div class="stat-l">MC issues waiting for MC bill</div></div>
         <div class="card stat"><div class="stat-n">${fyBills.length + soleAll.length} <small class="stat-sub">${rs(n2(fyTotal + soleTotal))}</small></div><div class="stat-l">MC bills (receipts) made${soleAll.length ? ` <span class="dim">— PVT LTD ${fyBills.length} · ${rs(fyTotal)} + Sole proprietor ${soleAll.length} · ${rs(soleTotal)}</span>` : ''}</div></div>
       </div>
-      <div class="card mc-note">MC is our own cycle: we issue (MC issue voucher) and we receive it back with the MC bill (the receipt voucher). Nothing here is counted on any other page — Bills, Issue &amp; Receipt, Dashboard totals, Checker, Ledger list and Reports leave MC out.</div>
       <div class="toolbar">
         <button class="btn" id="mNewIv">+ New MC issue voucher</button>
         <div class="search"><svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>

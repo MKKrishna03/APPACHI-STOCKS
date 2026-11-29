@@ -76,13 +76,7 @@ function findUnusual({ by, parties, today, computeParty }) {
       for (const b of list) if (Math.abs(pct(b) - usual) > 0.3) add('gst_pct', b.id, pid, b.bill_date, 'GST % not usual', `${label(b)}: GST ${pct(b)}% — this supplier is usually ${usual}%`, `#/bills/${b.id}`);
     }
 
-    // 7. Rate per gram far from this supplier's nearby bills (purchase bills with weight)
-    const wb = bills.filter(b => b.kind === 'PURCHASE' && b.net_wt > 0 && b.taxable > 0);
-    if (wb.length >= 4) for (const b of wb) {
-      const near = wb.filter(o => o !== b).sort((x, y) => days(x.bill_date, b.bill_date) - days(y.bill_date, b.bill_date)).slice(0, 5);
-      const m = median(near.map(o => o.taxable / o.net_wt)), rate = b.taxable / b.net_wt;
-      if (m > 0 && Math.abs(rate - m) / m > 0.15) add('rate', b.id, pid, b.bill_date, rate > m ? 'Rate much higher than usual' : 'Rate much lower than usual', `${label(b)}: ${rs(rate)}/g — this supplier's nearby bills ~${rs(m)}/g (${Math.round((rate - m) / m * 100)}%). Weight or amount typed wrong?`, `#/bills/${b.id}`);
-    }
+    // 7. (Rate-per-gram check removed on purpose — rates move too much to judge.)
 
     // 8. Bill amount far above this supplier's normal (3× the median, 4+ bills of that kind)
     for (const kind of Object.keys(KL)) {

@@ -95,10 +95,13 @@ function normaliseParty(body, existing) {
   return { data: d };
 }
 
-function createPurchasePro({ db, gate }) {
+function createPurchasePro({ db, gate, notifyOwner }) {
   const router = express.Router();
   const api = express.Router();
   api.use(express.json({ limit: '2mb' }));
+  // Edit asks the login PIN, delete asks the owner's one-time PIN (guard.js) — before every route
+  const guard = require('./guard').registerGuard({ api, db, nowIso, notifyOwner });
+  api.use(guard.middleware);
 
   const who = (req) => ({ id: req.session?.userId != null ? String(req.session.userId) : null, name: req.session?.name || null });
 
@@ -407,6 +410,7 @@ function createPurchasePro({ db, gate }) {
 
   async function initAll() {
     await init();
+    await guard.init();
     await control.init();
     await bills.init();
     await photos.init();

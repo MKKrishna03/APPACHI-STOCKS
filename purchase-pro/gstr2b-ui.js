@@ -81,7 +81,7 @@
       ${nf.length ? `<div class="g2-sec" id="g2-nf"><div class="stmt-h">Entered here with GST, not on any GSTR-2B — supplier has not filed (GST credit at risk) · ${nf.length}</div>
         <div class="card table-wrap"><table class="grid"><thead><tr><th>Bill date</th><th>Bill no</th><th>Supplier</th><th style="text-align:right">Taxable</th><th style="text-align:right">GST</th></tr></thead>
         <tbody>${nf.map(b => `<tr data-href="#/bills/${b.id}"><td>${esc(fmtDate(b.bill_date))}</td><td class="mono cell-main"><a href="#/bills/${b.id}">${esc(b.bill_no)}</a></td><td class="cell-main">${esc(b.party_name)}<div class="dim mono" style="font-size:11.5px">${esc(b.gstin)}</div></td><td class="mono" style="text-align:right">${rs(b.taxable)}</td><td class="mono" style="text-align:right">${rs(b.tax)}</td></tr>`).join('')}</tbody></table></div>
-        <div class="dim" style="font-size:12px;margin-top:6px">Ask the supplier to file it in their GSTR-1. If it shows on next month's GSTR-2B, it moves off this list.</div></div>` : ''}
+        </div>` : ''}
       ${section('num', 'Found, but bill no or date is typed differently', [...num, ...dt], '<th>Result</th><th>Our bill</th>', r => `<td><span class="tag ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span></td><td><a href="#/bills/${r.bill.id}">${esc(r.bill.bill_no)}</a> <span class="dim">${esc(fmtDate(r.bill.bill_date))}</span></td>`)}
       ${section('ok', 'Matches', ok, '<th>Our bill</th>', r => `<td><a href="#/bills/${r.bill.id}">${esc(r.bill.bill_no)}</a></td>`)}
       `}`;

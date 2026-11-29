@@ -28,7 +28,6 @@
         <div id="ibQr" class="ib-qr"></div>
         <div>
           <b>Snap bills on the phone any time</b>
-          <div class="dim">Scan this once on the phone and add it to the home screen. Every photo lands here until its bill is entered.</div>
           <div class="ib-link"><span class="mono">${esc(CAPTURE())}</span> <button type="button" class="btn sm" id="ibCopy">Copy link</button></div>
         </div>
       </div>

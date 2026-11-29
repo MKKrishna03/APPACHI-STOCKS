@@ -16,17 +16,45 @@
     return d.toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   };
 
-  async function api(path, opts = {}) {
+  async function api(path, opts = {}, auth = {}) {
+    const headers = {};
+    if (opts.body) headers['Content-Type'] = 'application/json';
+    if (auth.pin) headers['x-pp-pin'] = auth.pin;
+    if (auth.otp) headers['x-pp-otp'] = auth.otp;
     const res = await fetch('/purchase-pro/api' + path, {
       method: opts.method || 'GET',
-      headers: opts.body ? { 'Content-Type': 'application/json' } : undefined,
+      headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
       credentials: 'same-origin',
     });
     if (res.status === 401) { location.href = '/login.html'; throw new Error('Not signed in'); }
     const data = await res.json().catch(() => ({}));
+    // Edit → own login PIN; staff delete → one-time PIN sent to the owner (guard.js)
+    if (res.status === 428 && (data.need === 'pin' || data.need === 'otp')) {
+      if (data.need === 'otp' && !auth.sent) await api('/delete-otp', { method: 'POST', body: { path: path.split('?')[0] } });
+      const v = await askPin(data.need, data.wrong);
+      if (!v) throw new Error('Cancelled.');
+      return api(path, opts, { [data.need]: v, sent: true });
+    }
     if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
     return data;
+  }
+
+  function askPin(need, wrong) {
+    return new Promise((resolve) => {
+      const otp = need === 'otp';
+      modal(`<h2>${otp ? 'Delete PIN' : 'Enter your PIN'}</h2>
+        <p>${otp ? 'PIN sent to the owner. Ask them and type it.' : 'Your login PIN, to save the change.'}</p>
+        ${wrong ? `<div class="form-err">${otp ? 'Wrong or expired PIN.' : 'Wrong PIN.'}</div>` : ''}
+        <div class="field"><input class="input mono" id="mPin" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="8" style="font-size:22px;letter-spacing:.3em;text-align:center" /></div>
+        <div class="modal-actions"><button class="btn" id="mNo">Cancel</button><button class="btn ${otp ? 'danger' : 'primary'}" id="mOk">${otp ? 'Delete' : 'Save'}</button></div>`);
+      const done = (v) => { closeModal(); resolve(v); };
+      const ok = () => { const v = $('#mPin').value.trim(); if (!v) { $('#mPin').focus(); return; } done(v); };
+      $('#mNo').onclick = () => done(null);
+      $('#mOk').onclick = ok;
+      $('#mPin').addEventListener('keydown', (e) => { if (e.key === 'Enter') ok(); });
+      setTimeout(() => $('#mPin').focus(), 30);
+    });
   }
 
   function toast(msg, isErr) {
@@ -350,8 +378,8 @@
             </div></div>
           </div></div>
           <div class="form-sec"><h3>GST &amp; PAN</h3><div class="fgrid">
-            ${field('gstin', 'GSTIN', v.gstin, { mono: true, max: 15, ph: '33ABCDE1234F1Z5', hint: 'PAN and state code fill in from the GSTIN.' })}
-            ${field('pan', 'PAN', v.pan, { mono: true, max: 10, ph: 'ABCDE1234F' })}
+            ${field('gstin', 'GSTIN', v.gstin, { mono: true, max: 15, hint: 'PAN and state code fill in from the GSTIN.' })}
+            ${field('pan', 'PAN', v.pan, { mono: true, max: 10 })}
             ${field('state', 'State', v.state, { ph: 'TAMIL NADU' })}
             ${field('state_code', 'State code', v.state_code, { mono: true, max: 2, ph: '33' })}
           </div><div class="derived" id="derived"></div></div>
@@ -359,7 +387,6 @@
             <div class="checks" id="tdsModes">
               ${S.ref.tdsModes.map(m => `<label><input type="radio" name="tds_mode" value="${m}" ${(v.tds_mode || 'AUTO') === m ? 'checked' : ''}/>${TDS_LABEL[m]}</label>`).join('')}
             </div>
-            <div class="hint" style="margin-top:6px;color:var(--ink-3);font-size:11.5px;">Auto = you choose on each bill (shows the TDS amount). Always = TDS on every bill. Never = no TDS.</div>
           </div>
           <div class="form-sec"><h3>Contact</h3><div class="fgrid">
             ${field('phone', 'Phone', v.phone, { mono: true })}
@@ -403,10 +430,24 @@
       const ent = pan.length >= 4 ? (S.ref.panEntity[pan[3]] || 'Unknown') : 'No PAN';
       $('#derived').innerHTML = `<div>GST on bills<b>${gst}</b></div><div>Entity (from PAN)<b>${esc(ent)}</b></div>`;
     };
+    // GSTIN → fill PAN, state code and state in the boxes themselves (only empty or mismatched ones).
+    const STATES = { '01': 'JAMMU AND KASHMIR', '02': 'HIMACHAL PRADESH', '03': 'PUNJAB', '04': 'CHANDIGARH', '05': 'UTTARAKHAND', '06': 'HARYANA', '07': 'DELHI', '08': 'RAJASTHAN', '09': 'UTTAR PRADESH', '10': 'BIHAR', '11': 'SIKKIM', '12': 'ARUNACHAL PRADESH', '13': 'NAGALAND', '14': 'MANIPUR', '15': 'MIZORAM', '16': 'TRIPURA', '17': 'MEGHALAYA', '18': 'ASSAM', '19': 'WEST BENGAL', '20': 'JHARKHAND', '21': 'ODISHA', '22': 'CHHATTISGARH', '23': 'MADHYA PRADESH', '24': 'GUJARAT', '26': 'DADRA AND NAGAR HAVELI AND DAMAN AND DIU', '27': 'MAHARASHTRA', '29': 'KARNATAKA', '30': 'GOA', '31': 'LAKSHADWEEP', '32': 'KERALA', '33': 'TAMIL NADU', '34': 'PUDUCHERRY', '35': 'ANDAMAN AND NICOBAR ISLANDS', '36': 'TELANGANA', '37': 'ANDHRA PRADESH', '38': 'LADAKH' };
+    const fillFromGstin = () => {
+      const g = (form.gstin.value || '').trim().toUpperCase();
+      if (!/^\d{2}[A-Z]{5}\d{4}[A-Z][0-9A-Z]{3}$/.test(g)) return false;
+      let changed = false;
+      const set = (el, v) => { if (v && el.value.trim().toUpperCase() !== v) { el.value = v; changed = true; } };
+      set(form.pan, g.slice(2, 12));
+      set(form.state_code, g.slice(0, 2));
+      set(form.state, STATES[g.slice(0, 2)]);
+      return changed;
+    };
+    if (fillFromGstin()) drawerDirty = true; // old suppliers saved before this fill get it on open
     showDerived();
 
-    form.addEventListener('input', () => {
+    form.addEventListener('input', (e) => {
       drawerDirty = true;
+      if (e.target.name === 'gstin') fillFromGstin();
       showDerived();
       if (isNew && !opts.onSaved) store.set(DRAFT_KEY, read());
     });

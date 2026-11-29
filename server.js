@@ -293,7 +293,9 @@ function salesGate(req, res, next) {
     next();
   };
   const { createPurchasePro } = require('./purchase-pro/api');
-  const pp = createPurchasePro({ db, gate });
+  // Delete PINs go to the owner's phone (pushToOwner, below)
+  const notifyOwner = (msg) => pushToOwner({ ...msg, url: '/purchase-pro/' });
+  const pp = createPurchasePro({ db, gate, notifyOwner });
   app.get('/purchase-pro', (req, res, next) => {
     const [p, q] = req.originalUrl.split('?');
     if (p !== '/purchase-pro') return next();
@@ -2298,6 +2300,15 @@ app.get('/api/today', (_req, res) => {
 // (ReminderMessagingService, native side) instead of being auto-displayed by
 // the OS as an ordinary dismissible notification. Every other call site
 // (default: no `type`) is unaffected and keeps today's behavior.
+// Owner's phone (web push + Android app), whichever name they signed in with
+async function pushToOwner(msg) {
+  const ids = [...ADMIN_EMP_IDS];
+  const r = ids.length ? await db.execute({ sql: `SELECT name, alias_name FROM employees WHERE id IN (${ids.map(() => '?').join(',')})`, args: ids }).catch(() => ({ rows: [] })) : { rows: [] };
+  const names = new Set(['Admin']);
+  r.rows.forEach(e => { if (e.alias_name) names.add(e.alias_name); if (e.name) names.add(e.name); });
+  for (const a of names) await pushToAlias(a, msg).catch(() => {});
+}
+
 async function pushToAlias(alias, { title, body, url = '/', tag, type, extraData = {} }) {
   const payload = JSON.stringify({ title, body, url, tag, type });
   if (webpush) {

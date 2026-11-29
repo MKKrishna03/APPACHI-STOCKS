@@ -8,6 +8,8 @@
   const KIND_TAG = { PURCHASE: 'PURCHASE', EXPENSE: 'EXPENSE', HALLMARK: 'HALLMARK', LABOUR: 'LABOUR', CREDIT_NOTE: 'plain', DEBIT_NOTE: 'plain' };
   const KIND_PARTY = { PURCHASE: 'PURCHASE', EXPENSE: 'EXPENSE', HALLMARK: 'HALLMARK', LABOUR: 'LABOUR' };
   const GST_RATES = [0, 0.25, 1.5, 3, 5, 12, 18, 28];
+  // Amount base: net wt; an Expense line with no weight uses pcs instead (pcs × rate).
+  const qtyOf = (it, kind) => { const w = Number(it.net_wt) || 0; return w > 0 || kind !== 'EXPENSE' ? w : (Number(it.pcs) || 0); };
 
   const n2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
   const n3 = (v) => Math.round((Number(v) || 0) * 1000) / 1000;
@@ -130,7 +132,7 @@
     // Editor state
     const st = bill ? {
       kind: bill.kind, party_id: bill.party_id, bill_no: bill.bill_no, bill_date: bill.bill_date,
-      items: bill.items.map(it => ({ ...it, manualAmt: Math.abs(n2(it.net_wt * it.rate) - n2(it.amount)) > 0.01, netManual: !!it.net_wt && Math.abs(val(it.net_wt) - val(it.gross_wt)) > 0.0005 })),
+      items: bill.items.map(it => ({ ...it, manualAmt: Math.abs(n2(qtyOf(it, bill.kind) * it.rate) - n2(it.amount)) > 0.01, netManual: !!it.net_wt && Math.abs(val(it.net_wt) - val(it.gross_wt)) > 0.0005 })),
       other_charges: bill.other_charges, cgst: bill.cgst, sgst: bill.sgst, igst: bill.igst, gstManual: true,
       round_off: bill.round_off, printed_total: bill.total, tds: bill.tds, photos: bill.photos.slice(), notes: bill.notes || '', verified: false,
     } : (draft || {
@@ -202,6 +204,7 @@
               <button class="btn primary" id="saveBill" type="button">${isNew ? 'Save bill' : 'Save changes'}</button>
               ${isNew ? '<button class="btn" id="saveNew" type="button">Save &amp; new</button>' : ''}
               <a class="btn" href="#/bills">Cancel</a>
+              ${isNew ? '<button class="btn" id="resetBill" type="button">Reset all</button>' : ''}
               <div class="spacer"></div>
               ${!isNew ? '<button class="btn" id="histBtn" type="button">Edit history</button><button class="btn danger" id="delBill" type="button">Delete</button>' : ''}
             </div>
@@ -274,7 +277,7 @@
         <td><input class="cin num" data-f="net_wt" type="number" step="0.001" min="0" value="${it.net_wt ?? ''}" /></td>
         <td><input class="cin num" data-f="rate" type="number" step="0.01" min="0" value="${it.rate ?? ''}" /></td>
         <td><select class="cin" data-f="tax_pct">${GST_RATES.map(r => `<option value="${r}" ${Number(it.tax_pct ?? 3) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select></td>
-        <td><input class="cin num ${it.manualAmt ? 'manual' : ''}" data-f="amount" type="number" step="0.01" min="0" value="${it.amount ?? ''}" title="Net wt × Rate. Type to override." /></td>
+        <td><input class="cin num ${it.manualAmt ? 'manual' : ''}" data-f="amount" type="number" step="0.01" min="0" value="${it.amount ?? ''}" title="Net wt × Rate (Expense: Pcs × Rate if no weight). Type to override." /></td>
         <td><button class="row-x" data-del="${i}" type="button" title="Remove line">×</button></td>
       </tr>`;
     }
@@ -293,10 +296,10 @@
         it.net_wt = it.gross_wt;
         inp.closest('tr').querySelector('[data-f="net_wt"]').value = it.net_wt === '' ? '' : it.net_wt;
       }
-      // Weight or rate changed → amount = net wt × rate again (a typed amount stays only until then).
-      // Lines without a rate (e.g. service charges) keep their amount.
-      if ((f === 'net_wt' || f === 'gross_wt' || f === 'rate') && val(it.rate) > 0 && !(f === 'gross_wt' && it.netManual)) {
-        const a = n2(val(it.net_wt) * val(it.rate));
+      // Weight, pcs or rate changed → amount = net wt × rate again (a typed amount stays only until then).
+      // Expense lines with no weight use pcs × rate. Lines without a rate (e.g. service charges) keep their amount.
+      if ((f === 'net_wt' || f === 'gross_wt' || f === 'rate' || (f === 'pcs' && st.kind === 'EXPENSE')) && val(it.rate) > 0 && !(f === 'gross_wt' && it.netManual)) {
+        const a = n2(qtyOf(it, st.kind) * val(it.rate));
         it.amount = a || '';
         it.manualAmt = false;
         const amt = inp.closest('tr').querySelector('[data-f="amount"]');
@@ -479,18 +482,31 @@
         try {
           tdsInfo = await api(`/tds/suggest?firm=${S.firm}&party_id=${st.party_id}&kind=${st.kind}&date=${st.bill_date}&amount=${amount}${bill ? '&exclude=' + bill.id : ''}`);
         } catch { tdsInfo = null; }
+        autoTds();
         renderTdsHint();
       }, 400);
+    }
+    // TDS needed (earlier bill had TDS, Always, Hallmark, 194Q) → filled in by itself.
+    // Only "Clear TDS" stops it for this bill. Old bills saved without TDS are left alone.
+    const tdsMust = () => !!tdsInfo && tdsInfo.suggested > 0 && (tdsInfo.required || tdsInfo.mode === 'ALWAYS');
+    function autoTds() {
+      if (!tdsMust() || st.tdsCleared || (!isNew && !val(bill.tds))) return;
+      if (Math.abs(val(st.tds) - tdsInfo.suggested) <= 0.009) return;
+      st.tds = tdsInfo.suggested;
+      const inp = $('#totals [data-t="tds"]'); if (inp) inp.value = st.tds;
+      recalc(); dirty();
     }
     function renderTdsHint() {
       const el = $('#tdsHint'); if (!el) return;
       if (!tdsInfo || !tdsInfo.reason) { el.innerHTML = ''; return; }
       const s = tdsInfo.suggested || 0;
       const differs = Math.abs(val(st.tds) - s) > 0.009;
-      el.className = 't-tds' + (s > 0 && !val(st.tds) && (tdsInfo.mode === 'ALWAYS' || tdsInfo.required) ? ' need' : '');
+      el.className = 't-tds' + (s > 0 && !val(st.tds) && tdsMust() ? ' need' : '');
       el.innerHTML = `${esc(tdsInfo.reason)}
-        ${differs ? ` <button class="ghost-btn" id="useTds" type="button">Deduct ${rs(s)}</button>` : ''}`;
-      $('#useTds')?.addEventListener('click', () => { st.tds = s; recalc(); dirty(); });
+        ${differs && s > 0 ? ` <button class="ghost-btn" id="useTds" type="button">Deduct ${rs(s)}</button>` : ''}
+        ${val(st.tds) > 0 ? ' <button class="ghost-btn" id="clearTds" type="button">Clear TDS</button>' : ''}`;
+      $('#useTds')?.addEventListener('click', () => { st.tdsCleared = false; st.tds = s; recalc(); dirty(); });
+      $('#clearTds')?.addEventListener('click', () => { st.tdsCleared = true; st.tds = 0; recalc(); dirty(); });
     }
     $('#totals').addEventListener('input', (e) => {
       const t = e.target.dataset.t; if (!t) return;
@@ -514,7 +530,7 @@
     }
     $('#refBill').addEventListener('change', (e) => { st.ref_bill_id = Number(e.target.value) || null; dirty(); });
     let ivParty = st.party_id;
-    $('#partyIn').addEventListener('input', () => { st.ref_bill_id = null; drawRef(); if (st.party_id !== ivParty) { ivParty = st.party_id; st.issue_ids = []; loadIv(); } });
+    $('#partyIn').addEventListener('input', () => { st.ref_bill_id = null; if (st.party_id !== ivParty) st.tdsCleared = false; drawRef(); if (st.party_id !== ivParty) { ivParty = st.party_id; st.issue_ids = []; loadIv(); } });
     drawRef();
     loadIv();
 
@@ -732,6 +748,13 @@
     if (fromInbox) { store.del('pp_inbox_pick'); addPhotos(fromInbox.urls || []); if (fromInbox.note && !st.notes) { st.notes = fromInbox.note; const n = $('#notes'); if (n) n.value = st.notes; } }
     $('#saveBill').onclick = () => save(false);
     $('#saveNew')?.addEventListener('click', () => save(true));
+    // Reset all: clear every box and photo, start a blank bill.
+    $('#resetBill')?.addEventListener('click', async () => {
+      const ok = await confirmBox({ title: 'Clear everything?', text: 'All boxes and photos on this bill will be cleared.', okText: 'Reset all', danger: true });
+      if (!ok) return;
+      store.del(DRAFT); PP.setDirty(false); stopQr();
+      viewEditor(view, 'new');
+    });
 
     if (!isNew) {
       $('#delBill').onclick = async () => {

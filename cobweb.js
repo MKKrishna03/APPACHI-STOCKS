@@ -1,9 +1,9 @@
-/* Home — away 14+ hours? A strong cobweb spins across the top-right of the screen and a
+/* Home — away 2+ days? A strong cobweb spins across the top-right of the screen and a
    house spider drops on one thread. One tap sweeps it off and the spider climbs back up.
    "Away" = time since the app was last hidden/closed (auth.js stamps aj_last_active). */
 (function () {
   'use strict';
-  var AWAY_MS = 14 * 60 * 60 * 1000, KEY = 'aj_last_active';
+  var AWAY_MS = 2 * 24 * 60 * 60 * 1000, KEY = 'aj_last_active';
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var shown = false;
 
@@ -113,7 +113,7 @@
     requestAnimationFrame(frame);
   }
 
-  // opened after 14h, or the app brought back from the background after 14h
+  // opened after 2 days, or the app brought back from the background after 2 days
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', check); else check();
   // Home has no auth.js, so it stamps "last in use" itself when hidden or left (check runs before the stamp)
   var stamp = function () { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} };

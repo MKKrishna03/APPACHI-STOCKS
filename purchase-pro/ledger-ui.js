@@ -338,7 +338,7 @@
       <div class="card led-card">
         <div class="led-head">
           <div><div class="ed-title" style="margin:0">Monthly statement — ${esc(p.name)}</div>
-            <div class="ed-meta">Supplier's statement (photos, PDF or Excel) → every bill and payment on it is checked against what is entered here.</div></div>
+            </div>
           <button class="btn sm" id="sBack">← Back to ledger</button>
         </div>
         <div class="toolbar" style="margin:14px 0">

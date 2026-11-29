@@ -259,6 +259,8 @@
         fx?.done([['Issue no', fl.issue_no], ['Date', fl.date], ['Worker', fl.worker_name], ['Net wt', fl.net_wt ? fl.net_wt + ' g' : '']]);
         const set = (id, v) => { if (v !== '' && v != null && v !== 0) { const el = $(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); } };
         set('#ivNo', fl.issue_no); set('#ivDate', fl.date && fl.date <= today() ? fl.date : '');
+        const vt = $('#ivVType');
+        if (fl.voucher_type && [...vt.options].some(o => o.value === fl.voucher_type)) set('#ivVType', fl.voucher_type);
         set('#ivDesc', fl.description); set('#ivPcs', fl.pcs || ''); set('#ivGross', fl.gross_wt || ''); set('#ivNet', fl.net_wt || '');
         // worker: match the name on the voucher to a supplier / worker
         let who = '';

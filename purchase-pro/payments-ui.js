@@ -138,7 +138,7 @@
       if (!st.party_id) { box.innerHTML = '<div class="photo-empty"><b>Pick a supplier</b>Their unpaid bills show here.</div>'; return; }
       if (!acct) { box.innerHTML = '<div class="dim">Loading supplier account…</div>'; return; }
       if (st.direction === 'RECEIVED') {
-        box.innerHTML = `<div class="photo-head"><b>${esc(acct.party.name)}</b></div>${balanceLine(acct.money)}<p class="dim" style="margin-top:10px;font-size:12.5px">Money received from the supplier adds back to their account (e.g. refund of an advance).</p>`;
+        box.innerHTML = `<div class="photo-head"><b>${esc(acct.party.name)}</b></div>${balanceLine(acct.money)}`;
         return;
       }
       // Dues excluding this payment's own effect (when editing).
@@ -178,7 +178,6 @@
       box.innerHTML = `
         <div class="photo-head"><b>${esc(acct.party.name)}</b><span class="dim">${bills.length} unpaid bill(s)</span></div>
         ${balanceLine(acct.money)}
-        <div class="dim" style="font-size:12px;margin:10px 0 6px">Payment goes to the oldest bill first. Tick a bill to pay it first.</div>
         <div class="mlist">${rows || '<div class="photo-empty" style="padding:24px"><b>No unpaid bills</b>This payment will be kept as an advance for the next bill.</div>'}</div>
         ${sugg.length ? `<div style="margin-top:10px"><b>Matching bills — tap to pay them:</b><div class="chips" style="margin-top:6px">${sugg.map((s, i) => `<button type="button" class="chip" data-sg="${i}">${s.ids.map(id => esc(billNo(id))).join(' + ')} · ${rs(s.sum)}${s.diff ? ` <span class="dim">(${s.diff > 0 ? 'short' : 'extra'} ${rs(Math.abs(s.diff))} → round off)</span>` : ''}</button>`).join('')}</div></div>` : ''}
         ${left > 0.005 && val(st.amount) ? `<div class="m-adv">${rs(left)} will be kept as <b>advance</b> — the next bill uses it automatically.</div>` : ''}
@@ -266,7 +265,6 @@
           ${f('chRtgs', 'RTGS amount (Total − TDS)', '', { ro: true })}
         </div>
         <div class="field"><label>Remarks</label><input class="input" id="chRemarks" value="${esc(c.remarks || '')}" placeholder="Optional" /></div>
-        <div class="hint">The payment amount above follows the RTGS amount. Change the amount by hand to pay a different sum.</div>
       </div>`;
       const bind = (id, key) => { $(id).oninput = (e) => { c[key] = e.target.value; chSync(); dirty(); }; };
       bind('#chWeight', 'weight'); bind('#chRate', 'rate');

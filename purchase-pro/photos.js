@@ -439,8 +439,9 @@ function registerPhotos({ api, db, nowIso, who }) {
   // AI scan of an issue voucher photo (gold / silver given to a worker)
   const ISSUE_PROMPT = `You are reading a photo of an ISSUE VOUCHER from an Indian jewellery business: gold or silver weight given to a worker / goldsmith / refinery.
 Return ONLY valid JSON (no markdown):
-{"issue_no": "", "date": "YYYY-MM-DD or empty", "worker_name": "", "metal": "GOLD or SILVER or empty", "description": "", "pcs": 0, "gross_wt": 0, "net_wt": 0}
+{"issue_no": "", "date": "YYYY-MM-DD or empty", "worker_name": "", "metal": "GOLD or SILVER or empty", "voucher_type": "BULLION or REFINERY or OLD SILVER or empty", "description": "", "pcs": 0, "gross_wt": 0, "net_wt": 0}
 Rules:
+- voucher_type: from the voucher's printed title / heading and contents. "Bullion issue" or bullion / fine bar given → BULLION. Given to a refinery or for refining → REFINERY. Old silver given → OLD SILVER. Not clear → empty.
 - issue_no: the voucher / issue number exactly as printed (e.g. "OGIV/NOV26/3", "OSIV/NOV26/12", "IV-0042").
 - worker_name: the person / firm the metal is ISSUED TO (not our own company APPACHI).
 - description: what was given, short (e.g. "22K OLD GOLD", "FINE SILVER BAR"). Several lines → join with " + ".
@@ -473,6 +474,16 @@ Rules:
       };
       if (!out.net_wt && out.gross_wt) out.net_wt = out.gross_wt;
       if (!out.gross_wt && out.net_wt) out.gross_wt = out.net_wt;
+      // Voucher type: past vouchers with the same number prefix (e.g. "OSIV/…") win; else what the AI read.
+      const VT = { BULLION: 'BULLION ISSUE VOUCHER', 'BULLION ISSUE VOUCHER': 'BULLION ISSUE VOUCHER', REFINERY: 'REFINERY', 'OLD SILVER': 'OLD SILVER' };
+      out.voucher_type = VT[String(f.voucher_type || '').trim().toUpperCase()] || '';
+      const pre = (out.issue_no.match(/^[A-Z]+(?=[\/\-\s])/) || [])[0];
+      if (pre) {
+        try {
+          const r = await db.execute({ sql: `SELECT item_type FROM pp_issues WHERE deleted_at IS NULL AND (issue_no LIKE ? OR issue_no LIKE ?) AND UPPER(item_type) IN ('BULLION ISSUE VOUCHER','REFINERY','OLD SILVER') ORDER BY id DESC LIMIT 1`, args: [pre + '/%', pre + '-%'] });
+          if (r.rows[0]) out.voucher_type = String(r.rows[0].item_type).toUpperCase();
+        } catch {}
+      }
       res.json({ fields: out });
     } catch (e) { res.status(/busy|overloaded|429|503/i.test(e.message) ? 503 : 500).json({ error: e.message }); }
   });

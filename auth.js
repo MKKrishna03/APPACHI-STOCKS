@@ -96,7 +96,7 @@ window.ajOffline = window.ajOffline || function () {
 };
 
 // ── Last time the app was in use: stamped whenever a page is hidden or left.
-//    Home's cobweb (cobweb.js) shows when someone comes back after 14+ hours. ──
+//    Home's cobweb (cobweb.js) shows when someone comes back after 2+ days. ──
 (function () {
   const stamp = () => { try { localStorage.setItem('aj_last_active', String(Date.now())); } catch {} };
   document.addEventListener('visibilitychange', () => { if (document.hidden) stamp(); });
