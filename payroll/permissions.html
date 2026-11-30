@@ -107,7 +107,7 @@
     #sheet_link_indicator.set { background:rgba(16,185,129,.1); color:#059669; border-color:rgba(16,185,129,.3); }
 
     @media print {
-      @page { size:A4 landscape; margin:10mm 12mm; }
+      @page { size:A4 portrait; margin:8mm 8mm; }
       .bg-orb, .sidebar, .topbar, .toolbar, #toast-container, .sb-overlay, .mob-menu-btn { display:none !important; }
       .layout { display:block !important; }
       .main   { margin-left:0 !important; padding:0 !important; }
@@ -127,6 +127,10 @@
       .days-debited { color:#991b1b !important; }
       .perm-chk { display:none; }
       .twin-grid { grid-template-columns:1fr 1fr; }
+      #perm_table { font-size:9px !important; table-layout:auto; }
+      #perm_table th, #perm_table td { padding:3px 4px !important; white-space:normal !important; }
+      .free-time-input { width:40px; font-size:9px; padding:1px 2px; border:none; }
+      .free-time-save-btn { display:none !important; }
     }
   </style>
 </head>
@@ -353,8 +357,16 @@
     const input   = ftCell.querySelector('.free-time-input');
     const saveBtn = ftCell.querySelector('.free-time-save-btn');
     const commit  = () => {
-      tr.dataset.customFreeMins = parseTimeStr(input.value);
+      const mins = parseTimeStr(input.value);
+      tr.dataset.customFreeMins = mins;
+      try {
+        const month = document.getElementById('perm_month').value;
+        const s = JSON.parse(localStorage.getItem('perm_free') || '{}');
+        s[month + '_' + tr.dataset.empId] = mins;
+        localStorage.setItem('perm_free', JSON.stringify(s));
+      } catch (e) {}
       updateRow(tr, false);
+      showToast('Saved ' + (fmtMins(mins)) + ' for ' + tr.dataset.empName, 'success');
     };
     saveBtn.addEventListener('click', commit);
     input.addEventListener('keydown', e => { if (e.key === 'Enter') commit(); });
@@ -501,6 +513,8 @@
 
       // Restore checkbox states from localStorage as fallback
       const saved = JSON.parse(localStorage.getItem('perm_chk') || '{}');
+      let savedFreeMap = {};
+      try { savedFreeMap = JSON.parse(localStorage.getItem('perm_free') || '{}'); } catch (e) {}
 
       rows.forEach((r, i) => {
         const isChecked = saved[r.id] !== undefined ? saved[r.id] : true;
@@ -509,6 +523,8 @@
         tr.dataset.empId     = r.id;
         tr.dataset.empName   = r.name;
         tr.dataset.empAlias  = r.alias || '';
+        const savedFree = savedFreeMap[month + '_' + r.id];
+        if (savedFree !== undefined) tr.dataset.customFreeMins = savedFree;
         tr.innerHTML = `
           <td class="sno-col">${i + 1}</td>
           <td class="id-col">${r.id}</td>
