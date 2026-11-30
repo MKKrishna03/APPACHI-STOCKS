@@ -131,7 +131,11 @@
       #perm_table th, #perm_table td { padding:3px 4px !important; white-space:normal !important; }
       .free-time-input { width:40px; font-size:9px; padding:1px 2px; border:none; }
       .free-time-save-btn { display:none !important; }
+      #perm_table th:nth-child(2), #perm_table td:nth-child(2) { display:none !important; }
+      .scr-name { display:none !important; }
+      .prt-name { display:inline !important; }
     }
+    .prt-name { display:none; }
   </style>
 </head>
 <body>
@@ -181,6 +185,7 @@
         <div style="text-align:center;">
           <div style="font-size:17px;font-weight:800;letter-spacing:1px;text-transform:uppercase;">APPACHI JEWELLERY</div>
           <div style="font-size:12px;font-weight:600;margin-top:3px;">Permissions Summary</div>
+          <div id="print_month" style="font-size:14px;font-weight:800;margin-top:4px;"></div>
         </div>
         <hr style="margin:10px 0;border:none;border-top:1.5px solid #333;">
       </div>
@@ -530,7 +535,7 @@
           <td class="id-col">${r.id}</td>
           <td><input type="checkbox" class="perm-chk" ${isChecked ? 'checked' : ''}
                      title="Grant 3:00 free permission time"></td>
-          <td class="name-col">${r.name}</td>
+          <td class="name-col"><span class="scr-name">${r.name}</span><span class="prt-name">${r.alias || r.name}</span></td>
           <td class="${timeCls(r.balanceMins)}">${r.balance}</td>
           <td class="${timeCls(r.thisMonthMins)}">${r.thisMonth}</td>
           <td class="${timeCls(r.totalMins)}">${r.total}</td>
@@ -897,6 +902,16 @@
     await loadSheetSetting(defaultMonth);
     loadData();
   })();
+</script>
+<script>
+  window.addEventListener('beforeprint', () => {
+    const v = document.getElementById('perm_month').value;
+    const el = document.getElementById('print_month');
+    if (!el) return;
+    if (!v) { el.textContent = ''; return; }
+    const [y, m] = v.split('-').map(Number);
+    el.textContent = new Date(y, m - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' }).toUpperCase();
+  });
 </script>
 </body>
 </html>
