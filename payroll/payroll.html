@@ -123,6 +123,9 @@
         <button class="btn btn-success" id="save_btn" style="display:none;" onclick="savePayroll()">
           <i class="fa-solid fa-floppy-disk"></i> Save Payroll
         </button>
+        <button class="btn" id="draft_btn" style="display:none;background:#f59e0b;" onclick="saveDraft()">
+          <i class="fa-solid fa-file-pen"></i> Save as Draft
+        </button>
         <button class="btn" id="pk_btn" style="display:none;background:#7c3aed;" onclick="openPookadaiModal()">
           <i class="fa-solid fa-seedling"></i> Pookadai Holidays
         </button>
@@ -347,8 +350,11 @@
       document.getElementById('payroll_card').style.display = '';
       document.getElementById('save_btn').style.display     = '';
       document.getElementById('help_text').style.display    = 'none';
+      document.getElementById('draft_btn').style.display    = '';
+      const hasPk = await setupPookadai(month, data);
+      if (await offerDraft(month)) return;
       showToast('Payroll generated for ' + data.length + ' employees', 'success');
-      if (await setupPookadai(month, data)) openPookadaiModal();
+      if (hasPk) openPookadaiModal();
     } finally {
       btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Generate';
       btn.disabled  = false;
@@ -450,6 +456,59 @@
     }
   }
 
+  // ── DRAFT — kept apart from the real payroll; Save Payroll still needed ──
+  async function saveDraft() {
+    const month = document.getElementById('month').value;
+    if (!month || !payrollData.length) return showToast('Generate first', 'warning');
+    const free = {};
+    document.querySelectorAll('.no_free').forEach(cb => {
+      if (cb.checked) free[cb.dataset.id] = document.querySelector(`.free_days[data-id="${cb.dataset.id}"]`).value;
+    });
+    const btn = document.getElementById('draft_btn');
+    btn.disabled = true;
+    try {
+      const res = await fetch('/payroll/api/payroll/draft', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ month, data: {
+          rows: payrollData, free,
+          leaveAffectsPfEsic: document.getElementById('leave_affects_pf_esic').checked,
+          pookadaiHolidays
+        }})
+      });
+      const r = await res.json();
+      if (r.success) showToast('Draft saved', 'success');
+      else showToast('Error: ' + r.error, 'error');
+    } catch (e) { showToast('Draft save failed', 'error'); }
+    finally { btn.disabled = false; }
+  }
+
+  // If a draft exists for the month, offer to load it. Returns true when loaded.
+  async function offerDraft(month) {
+    let d;
+    try { d = await fetch(`/payroll/api/payroll/draft?month=${month}`).then(r => r.json()); } catch (e) { return false; }
+    if (!d || !d.data || !Array.isArray(d.data.rows)) return false;
+    const when = new Date(d.saved_at).toLocaleString('en-IN', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit' });
+    if (!confirm(`Draft saved on ${when}. Load the draft?`)) return false;
+
+    const data = d.data;
+    payrollData = data.rows.sort(payrollSortEmployees);
+    document.getElementById('leave_affects_pf_esic').checked = !!data.leaveAffectsPfEsic;
+    if (Array.isArray(data.pookadaiHolidays)) pookadaiHolidays = data.pookadaiHolidays;
+    renderPayroll(payrollData);
+    Object.entries(data.free || {}).forEach(([id, val]) => {
+      const cb = document.querySelector(`.no_free[data-id="${id}"]`);
+      const input = document.querySelector(`.free_days[data-id="${id}"]`);
+      if (!cb || !input) return;
+      cb.checked = true;
+      input.readOnly = false;
+      input.style.background  = 'rgba(99,102,241,.08)';
+      input.style.borderColor = 'rgba(99,102,241,.35)';
+      input.value = val;
+    });
+    showToast('Draft loaded — click Save Payroll when final', 'info');
+    return true;
+  }
+
   function toggleRowFree(cb) {
     const id    = cb.dataset.id;
     const input = document.querySelector(`.free_days[data-id="${id}"]`);
@@ -515,6 +574,7 @@
       renderPayroll(data);
       document.getElementById('payroll_card').style.display = '';
       document.getElementById('save_btn').style.display     = '';
+      document.getElementById('draft_btn').style.display    = '';
       document.getElementById('help_text').style.display    = 'none';
       showToast('Loaded saved payroll for ' + month + ' — edit and Save to update', 'info');
       await setupPookadai(month, data);

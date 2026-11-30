@@ -52,6 +52,12 @@ let dbReady = false;
           employee_ids TEXT[] NOT NULL DEFAULT '{}'
         )`);
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS payroll_drafts (
+          month    VARCHAR(7) PRIMARY KEY,
+          data     JSONB NOT NULL,
+          saved_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )`);
+      await pool.query(`
         CREATE TABLE IF NOT EXISTS pookadai_holidays (
           month VARCHAR(7) PRIMARY KEY,
           days  INTEGER[] NOT NULL DEFAULT '{}'
@@ -1139,6 +1145,29 @@ app.post('/api/payroll/save', async (req, res) => {
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
+});
+
+// ── PAYROLL DRAFT (kept apart from the real payroll table) ───────────────────
+app.get('/api/payroll/draft', async (req, res) => {
+  const { month } = req.query;
+  if (!month) return res.status(400).json({ error: 'month required' });
+  try {
+    const r = await pool.query('SELECT data, saved_at FROM payroll_drafts WHERE month = $1', [month]);
+    res.json(r.rows[0] || null);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/payroll/draft', async (req, res) => {
+  const { month, data } = req.body || {};
+  if (!month || !data) return res.status(400).json({ error: 'month and data required' });
+  try {
+    await pool.query(
+      `INSERT INTO payroll_drafts (month, data, saved_at) VALUES ($1, $2, NOW())
+       ON CONFLICT (month) DO UPDATE SET data = EXCLUDED.data, saved_at = NOW()`,
+      [month, JSON.stringify(data)]
+    );
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
 // Saved POOKADAI holidays for a month + the per-day rates, for the holiday picker
