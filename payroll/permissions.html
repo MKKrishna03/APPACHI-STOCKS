@@ -107,7 +107,7 @@
     #sheet_link_indicator.set { background:rgba(16,185,129,.1); color:#059669; border-color:rgba(16,185,129,.3); }
 
     @media print {
-      @page { size:A4 portrait; margin:8mm 8mm; }
+      @page { size:A4 portrait; margin:6mm 8mm; }
       .bg-orb, .sidebar, .topbar, .toolbar, #toast-container, .sb-overlay, .mob-menu-btn { display:none !important; }
       .layout { display:block !important; }
       .main   { margin-left:0 !important; padding:0 !important; }
@@ -127,9 +127,13 @@
       .days-debited { color:#991b1b !important; }
       .perm-chk { display:none; }
       .twin-grid { grid-template-columns:1fr 1fr; }
-      #perm_table { font-size:9px !important; table-layout:auto; }
-      #perm_table th, #perm_table td { padding:3px 4px !important; white-space:normal !important; }
-      .free-time-input { width:40px; font-size:9px; padding:1px 2px; border:none; }
+      #perm_table { font-size:13px !important; table-layout:auto; }
+      #perm_table td { padding:7px 6px !important; line-height:1.3 !important; white-space:nowrap !important; }
+      #perm_table th { padding:6px 6px !important; font-size:10px !important; line-height:1.2 !important; white-space:normal !important; }
+      #perm_table tr.pg-break { break-after:page; page-break-after:always; }
+      .free-time-input { width:48px; font-size:13px; padding:0 2px; border:none; height:auto; }
+      #print_header { margin-bottom:6px !important; }
+      #print_header hr { margin:5px 0 !important; }
       .free-time-save-btn { display:none !important; }
       #perm_table th:nth-child(2), #perm_table td:nth-child(2) { display:none !important; }
       .scr-name { display:none !important; }
@@ -911,6 +915,16 @@
     if (!v) { el.textContent = ''; return; }
     const [y, m] = v.split('-').map(Number);
     el.textContent = new Date(y, m - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' }).toUpperCase();
+  });
+  // Split rows evenly over pages (e.g. 24 + 23) instead of 44 + 3
+  window.addEventListener('beforeprint', () => {
+    const rows = [...document.querySelectorAll('#perm_body tr')];
+    rows.forEach(r => r.classList.remove('pg-break'));
+    const PER_PAGE = 28;
+    if (rows.length <= PER_PAGE) return;
+    const pages = Math.ceil(rows.length / PER_PAGE);
+    const each  = Math.ceil(rows.length / pages);
+    for (let i = each - 1; i < rows.length - 1; i += each) rows[i].classList.add('pg-break');
   });
 </script>
 </body>
