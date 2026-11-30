@@ -236,6 +236,25 @@
       .slip-compact .slip-perm-row td { padding:0.5px 3px !important; }
     }
 
+    /* ── BIGGER TEXT on the 3-per-A4 sheet (screen + print) — same 99mm columns,
+          tighter padding/line-height so the slips don't grow taller ── */
+    .print-page .slip, .print-page .slip-compact { font-size:10.5pt !important; }
+    .print-page .slip-tbl td { padding:1px 4px !important; line-height:1.15; }
+    .print-page .slip-lh { padding:1px 4px 0 !important; line-height:1.1 !important; }
+    .print-page .slip-u, .print-page .slip-tamil, .print-page .slip-cocity { font-size:8pt !important; }
+    .print-page .slip-coname   { font-size:12pt !important; }
+    .print-page .slip-month-td { font-size:10.5pt !important; }
+    .print-page .slip-slip-box { font-size:9pt !important; padding:0 4px !important; }
+    .print-page .slip-name-td  { font-size:12.5pt !important; }
+    .print-page .slip-lbl, .print-page .slip-indent, .print-page .slip-allw-lbl { font-size:10.5pt !important; }
+    .print-page .slip-amt      { font-size:11.5pt !important; }
+    .print-page .slip-day-num, .print-page .slip-day-lbl { font-size:10pt !important; }
+    .print-page .slip-allw-rnd { font-size:8.5pt !important; }
+    .print-page .slip-perm-row td { font-size:9pt !important; padding:1px 4px !important; }
+    .print-page .slip-form-hdr div { padding:0 3px !important; }
+    .print-page .slip-form-hdr div:first-child { font-size:9pt !important; }
+    .print-page .slip-form-hdr div:last-child  { font-size:6.5pt !important; line-height:1.1 !important; }
+
     /* ── PRINT: single employee slip (larger, standalone copy) ── */
     @media print {
       body.print-individual .bg-orb, body.print-individual .sidebar, body.print-individual .topbar,
