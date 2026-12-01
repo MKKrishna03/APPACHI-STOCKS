@@ -560,9 +560,64 @@ app.put('/api/employees/:id', async (req, res) => {
 });
 
 // ── DELETE EMPLOYEE ───────────────────────────────────────────────────────────
+// Every delete keeps a full copy (employee + attendance + advances + payroll) in deleted_log, so it can be restored.
+const DEL_TABLES = ['attendance', 'advances', 'payroll'];
+// Owner's rule: these are never deleted from Payroll (names compared without spaces)
+const NEVER_DELETE = ['AACHI', 'RAMAPRIYADEVI', 'CHURCH'];
+let delLogReady = null;
+function ensureDelLog() {
+  return delLogReady || (delLogReady = pool.query(`CREATE TABLE IF NOT EXISTS deleted_log (
+    id SERIAL PRIMARY KEY, deleted_at TIMESTAMPTZ NOT NULL DEFAULT now(), deleted_by TEXT,
+    employee_id TEXT NOT NULL, name TEXT, snapshot JSONB NOT NULL, restored_at TIMESTAMPTZ, restored_by TEXT)`).catch(e => { delLogReady = null; throw e; }));
+}
+const whoOf = (req) => (req.session && (req.session.name || req.session.userId)) ? String(req.session.name || req.session.userId) : '';
+
+app.get('/api/deleted-log', async (req, res) => {
+  try {
+    await ensureDelLog();
+    const r = await pool.query(`SELECT id, deleted_at, deleted_by, employee_id, name, restored_at, restored_by,
+      (SELECT json_object_agg(k, jsonb_array_length(v)) FROM jsonb_each(snapshot->'rows') AS x(k, v)) AS counts
+      FROM deleted_log ORDER BY deleted_at DESC LIMIT 300`);
+    res.json(r.rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+app.post('/api/deleted-log/:id/restore', async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await ensureDelLog();
+    const log = (await client.query('SELECT * FROM deleted_log WHERE id = $1', [req.params.id])).rows[0];
+    if (!log) return res.status(404).json({ error: 'Not found' });
+    if (log.restored_at) return res.status(400).json({ error: 'Already restored' });
+    const exists = await client.query('SELECT 1 FROM employees WHERE employee_id = $1', [log.employee_id]);
+    if (exists.rows.length) return res.status(400).json({ error: `Employee ID ${log.employee_id} is already in Payroll` });
+    const insert = async (table, row, skipId) => {
+      const cols = Object.keys(row).filter(c => !(skipId && c === 'id'));
+      await client.query(`INSERT INTO ${table} (${cols.map(c => `"${c}"`).join(',')}) VALUES (${cols.map((_, i) => '$' + (i + 1)).join(',')})`, cols.map(c => row[c]));
+    };
+    await client.query('BEGIN');
+    await insert('employees', log.snapshot.employee, false);
+    for (const t of DEL_TABLES) for (const row of (log.snapshot.rows[t] || [])) await insert(t, row, true);
+    await client.query('UPDATE deleted_log SET restored_at = now(), restored_by = $2 WHERE id = $1', [log.id, whoOf(req)]);
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(500).json({ error: err.message });
+  } finally { client.release(); }
+});
+
 app.delete('/api/employees/:id', async (req, res) => {
   const id = req.params.id;
   try {
+    const emp = (await pool.query('SELECT * FROM employees WHERE employee_id = $1', [id])).rows[0];
+    if (!emp) return res.status(404).json({ error: 'Employee not found' });
+    if (NEVER_DELETE.includes(String(emp.alias_name || emp.employee_name || '').toUpperCase().replace(/\s+/g, ''))) return res.status(400).json({ error: `${emp.alias_name || emp.employee_name} can never be deleted.` });
+    await ensureDelLog();
+    const rows = {};
+    for (const t of DEL_TABLES) rows[t] = (await pool.query(`SELECT * FROM ${t} WHERE employee_id = $1`, [id])).rows;
+    await pool.query('INSERT INTO deleted_log (deleted_by, employee_id, name, snapshot) VALUES ($1, $2, $3, $4)',
+      [whoOf(req), String(id), emp.alias_name || emp.employee_name || '', JSON.stringify({ employee: emp, rows })]);
     await Promise.all([
       pool.query('DELETE FROM attendance WHERE employee_id = $1', [id]),
       pool.query('DELETE FROM advances WHERE employee_id = $1', [id]),

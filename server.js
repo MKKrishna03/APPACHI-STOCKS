@@ -5196,6 +5196,40 @@ app.post('/api/employees', requireAuth, async (req, res) => {
   }
 });
 
+// Delete log (Stocks side): every staff delete keeps the employee row + stock assignments + leaves
+const STOCKS_DEL_TABLES = ['stock_assignments', 'leave_bookings', 'leaves'];
+let stocksDelLogReady = null;
+function ensureStocksDelLog() {
+  return stocksDelLogReady || (stocksDelLogReady = db.execute(`CREATE TABLE IF NOT EXISTS deleted_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, deleted_at TEXT NOT NULL, deleted_by TEXT, emp_id INTEGER NOT NULL,
+    name TEXT, snapshot TEXT NOT NULL, restored_at TEXT, restored_by TEXT)`).catch(e => { stocksDelLogReady = null; throw e; }));
+}
+app.get('/api/deleted-log', async (req, res) => {
+  if (req.session.role !== 'OWNER') return res.status(403).json({ error: 'Owner only' });
+  try {
+    await ensureStocksDelLog();
+    const r = await db.execute('SELECT id, deleted_at, deleted_by, emp_id, name, snapshot, restored_at, restored_by FROM deleted_log ORDER BY deleted_at DESC LIMIT 300');
+    res.json(r.rows.map(x => { let counts = {}; try { const s = JSON.parse(x.snapshot); for (const k in s.rows) counts[k] = s.rows[k].length; } catch {} const { snapshot, ...rest } = x; return { ...rest, counts }; }));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+app.post('/api/deleted-log/:id/restore', async (req, res) => {
+  if (req.session.role !== 'OWNER') return res.status(403).json({ error: 'Owner only' });
+  try {
+    await ensureStocksDelLog();
+    const log = (await db.execute({ sql: 'SELECT * FROM deleted_log WHERE id = ?', args: [Number(req.params.id)] })).rows[0];
+    if (!log) return res.status(404).json({ error: 'Not found' });
+    if (log.restored_at) return res.status(400).json({ error: 'Already restored' });
+    const snap = JSON.parse(log.snapshot);
+    if ((await db.execute({ sql: 'SELECT 1 FROM employees WHERE id = ?', args: [log.emp_id] })).rows.length) return res.status(400).json({ error: `Employee ID ${log.emp_id} is already in Stocks` });
+    const ins = (table, row, skipId) => { const cols = Object.keys(row).filter(c => !(skipId && c === 'id')); return { sql: `INSERT INTO ${table} (${cols.map(c => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`, args: cols.map(c => row[c] ?? null) }; };
+    const stmts = [ins('employees', snap.employee, false)];
+    for (const t of STOCKS_DEL_TABLES) for (const row of (snap.rows[t] || [])) stmts.push(ins(t, row, true));
+    stmts.push({ sql: 'UPDATE deleted_log SET restored_at = ?, restored_by = ? WHERE id = ?', args: [new Date().toISOString(), req.session.name || String(req.session.userId), log.id] });
+    await db.batch(stmts, 'write');
+    res.json({ ok: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 // DELETE employee (OWNER only) — cleans up assignments, leaves, subscriptions
 app.delete('/api/employees/:id', async (req, res) => {
   if (req.session.role !== 'OWNER') return res.status(403).json({ error: 'Owner only' });
@@ -5206,6 +5240,12 @@ app.delete('/api/employees/:id', async (req, res) => {
     const r = await db.execute({ sql: 'SELECT name, alias_name FROM employees WHERE id = ?', args: [empId] });
     if (!r.rows.length) return res.status(404).json({ error: 'Employee not found' });
     const alias = r.rows[0].alias_name || r.rows[0].name;
+    // Delete log: keep a full copy so it can be restored from Staff Master → Delete log
+    const snap = { employee: (await db.execute({ sql: 'SELECT * FROM employees WHERE id = ?', args: [empId] })).rows[0], rows: {} };
+    for (const t of STOCKS_DEL_TABLES) snap.rows[t] = (await db.execute({ sql: `SELECT * FROM ${t} WHERE emp_alias = ?`, args: [alias] })).rows;
+    await ensureStocksDelLog();
+    await db.execute({ sql: 'INSERT INTO deleted_log (deleted_at, deleted_by, emp_id, name, snapshot) VALUES (?,?,?,?,?)',
+      args: [new Date().toISOString(), req.session.name || String(req.session.userId), empId, alias, JSON.stringify(snap)] });
     await db.execute({ sql: 'DELETE FROM stock_assignments WHERE emp_alias = ?', args: [alias] });
     await db.execute({ sql: 'DELETE FROM leave_bookings WHERE emp_alias = ?', args: [alias] });
     await db.execute({ sql: 'DELETE FROM leaves WHERE emp_alias = ?', args: [alias] });
