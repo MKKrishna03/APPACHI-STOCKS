@@ -364,6 +364,7 @@
     const files = { photo: null, aadhaar: null };           // new uploads waiting to be saved
     const drop = { photo: false, aadhaar: false };          // existing files to remove
     const pages = new Set(e.pages);
+    const origAlias = up(e.alias_name || e.name);
     const st = {                                            // the status the owner wants
       v: e.status,
       date: e.leaving_date || localDate(),
@@ -385,7 +386,7 @@
           <div class="grid">
             ${field('fId', 'Employee ID', isNew ? nextId : e.id, { req: 1, type: 'number', disabled: !isNew, hint: isNew ? 'Next free ID filled in — change if needed' : '' })}
             ${field('fName', 'Full name', e.name, { req: 1 })}
-            ${field('fAlias', 'Short name', e.alias_name || e.name || '', { req: 1, disabled: !isNew && inStocks, hint: isNew ? 'Shown on stocks and lists.' : inStocks ? '<a href="#" id="renameAlias" style="font-weight:700">Rename</a> — also changes it in all stock history' : '' })}
+            ${field('fAlias', 'Short name', e.alias_name || e.name || '', { req: 1, hint: isNew ? 'Shown on stocks and lists.' : inStocks ? 'Changing it also renames all their stock history' : '' })}
             ${field('fDesig', 'Designation', e.designation || '', { attrs: 'placeholder="e.g. SALES, COMPUTER" list="desigList"' })}
             ${pick('fGender', 'Gender', e.gender || '', [['MALE', 'Male'], ['FEMALE', 'Female']])}
             ${inStocks ? pick('fCity', 'In / Out city', e.city_category || 'IN_CITY', [['IN_CITY', 'In city'], ['OUT_OF_CITY', 'Out city']]) : ''}
@@ -426,7 +427,7 @@
       const b = ev.target.closest('button'); if (!b) return;
       pk.dataset.v = b.dataset.v; pk.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     });
-    const err = msg => { D('#dErr').textContent = msg || ''; };
+    const err = msg => { D('#dErr').textContent = msg || ''; if (msg) toast(msg, true); };
 
     // ── Status: one choice drives Stocks login + Payroll status ──
     function drawStatus() {
@@ -583,7 +584,7 @@
       if (isNew && rows.some(x => x.id === c.id)) return `ID ${c.id} is already used.`;
       if (!c.name) return 'Enter the full name.';
       if (!c.alias_name) return 'Enter a short name.';
-      if ((isNew || !inStocks) && rows.some(x => x.id !== c.id && up(x.alias_name || x.name) === c.alias_name)) return `Short name "${c.alias_name}" is already used.`;
+      if ((isNew || c.alias_name !== up(e.alias_name || e.name)) && rows.some(x => x.id !== c.id && up(x.alias_name || x.name) === c.alias_name)) return `Short name "${c.alias_name}" is already used.`;
       if (!c.gender) return 'Pick Male or Female.';
       if (c.phone && !/^\+?\d{10,13}$/.test(c.phone.replace(/[\s-]/g, ''))) return 'Phone number should be 10 digits.';
       if (!isNew && st.v === 'LEFT' && !st.date) return 'Pick the last working day.';
@@ -604,6 +605,15 @@
         if (isNew) {
           await api('/api/employees', 'POST', { id: c.id, name: c.name, alias_name: c.alias_name, gender: c.gender, designation: c.designation, city_category: c.city_category });
           done.push('Stocks');
+        }
+        // Short name changed → rename it everywhere first (stock history, leaves, swaps + Payroll)
+        const fromAlias = up(e.alias_name || e.name);
+        if (!isNew && inStocks && c.alias_name !== fromAlias) {
+          if (!confirm(`Rename "${fromAlias}" to "${c.alias_name}"?\n\nAll their stock history, assignments, leaves and swaps move to the new name.`)) throw new Error('Short name not changed.');
+          const r = await api('/api/staff/' + c.id + '/alias', 'PUT', { alias: c.alias_name });
+          if (p) await api('/payroll/api/employees/' + encodeURIComponent(p.employee_id) + '/alias', 'PUT', { alias_name: c.alias_name });
+          done.push(`Renamed to ${r.to} (${r.rows} records)`);
+          e.alias_name = r.to;
         }
         if (inStocks) {
           await api('/api/staff/' + c.id, 'PUT', { ...c, phone: c.phone.replace(/[\s-]/g, '') });
@@ -661,22 +671,6 @@
       } catch (ex) { err(ex.message); }
     }
 
-    // Rename the short name everywhere (Stocks history + Payroll) — saved straight away
-    const rnBtn = D('#renameAlias');
-    if (rnBtn) rnBtn.onclick = async (ev) => {
-      ev.preventDefault();
-      const from = e.alias_name || e.name;
-      const to = up(prompt(`New short name for ${from}:`, from) || '');
-      if (!to || to === from) return;
-      if (!confirm(`Rename "${from}" to "${to}"?\n\nAll their stock history, assignments, leaves and swaps move to the new name. Saved straight away.`)) return;
-      try {
-        const r = await api('/api/staff/' + e.id + '/alias', 'PUT', { alias: to });
-        if (p) await api('/payroll/api/employees/' + encodeURIComponent(p.employee_id) + '/alias', 'PUT', { alias_name: to });
-        close(); toast(`Renamed ${r.from} → ${r.to} · ${r.rows} records updated`);
-        await reopen(e.id);
-      } catch (ex) { err('Rename failed: ' + ex.message); }
-    };
-
     const delBtn = D('[data-del]');
     if (delBtn) delBtn.onclick = async () => {
       const nm = up(e.alias_name || e.name);
@@ -693,7 +687,7 @@
     D('[data-save]').onclick = async () => {
       const c = await saveAll(); if (!c) return;
       close();
-      toast(isNew ? `${c.alias_name} added — their sign-up code is under App sign-in` : st.v !== e.status ? `${c.alias_name} is now ${STATUS[st.v]}` : 'Saved');
+      toast(isNew ? `${c.alias_name} added — their sign-up code is under App sign-in` : c.alias_name !== origAlias ? `Saved · renamed ${origAlias} → ${c.alias_name}` : st.v !== e.status ? `${c.alias_name} is now ${STATUS[st.v]}` : 'Saved');
       if (isNew) await reopen(c.id); else await load();
     };
   }
