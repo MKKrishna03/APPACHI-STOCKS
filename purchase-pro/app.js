@@ -520,7 +520,7 @@
   };
   const ENTITY_NAME = { party: 'Supplier', bill: 'Bill', payment: 'Payment', issue: 'Issue voucher', receipt: 'Receipt voucher', opening: 'Opening balance', confirmation: 'Confirmation', month: 'Month', check: 'Checker' };
   const entityName = (e) => ENTITY_NAME[e] || e;
-  const ENTITY_LINK = { bill: (id) => `#/bills/${id}`, payment: (id) => `#/payments/${id}`, issue: () => '#/issues', receipt: () => '#/issues' };
+  const ENTITY_LINK = { bill: (id) => `#/bill/${id}`, payment: (id) => `#/payments/${id}`, issue: (id) => `#/issue/${id}`, receipt: (id) => `#/receipt/${id}` };
   const showVal = (v) => {
     if (v == null || v === '') return '';
     if (Array.isArray(v)) return v.length ? `${v.length} item(s)` : '';
@@ -646,8 +646,24 @@
     renderFirmSwitch();
     // Leaving a page with unsaved changes asks first; "Cancel" puts the old address back.
     let lastHash = location.hash, skipNext = false;
+    // Quick links: #/bill/<id> → bill view popup, #/issue/<id> / #/receipt/<id> → that voucher, on top of the current page
+    const QUICK = /^#\/(bill|issue|receipt)\/(\d+)/;
+    const quick = (k, id) => (k === 'bill' ? PP.viewBill?.(id) : PP.openVoucher?.(k, id));
+    PP.go = (href) => { const m = String(href).match(QUICK); if (m) quick(m[1], Number(m[2])); else location.hash = href; };
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a.go, a[href^="#/bill/"], a[href^="#/issue/"], a[href^="#/receipt/"]');
+      const tr = !a && !e.target.closest('button, input, select, label, textarea, a') && e.target.closest('tr[data-href]');
+      const href = a ? a.getAttribute('href') : tr && QUICK.test(tr.dataset.href) ? tr.dataset.href : null;
+      if (!href || e.ctrlKey || e.metaKey) return;
+      e.preventDefault(); e.stopPropagation();
+      PP.go(href);
+    }, true);
+    const first = location.hash.match(QUICK);
+    if (first) { history.replaceState(null, '', first[1] === 'bill' ? '#/bills' : '#/issues'); lastHash = location.hash; setTimeout(() => quick(first[1], Number(first[2])), 300); }
     window.addEventListener('hashchange', async () => {
       if (skipNext) { skipNext = false; return; }
+      const qm = location.hash.match(QUICK);
+      if (qm) { history.replaceState(null, '', lastHash || '#/'); quick(qm[1], Number(qm[2])); return; }
       if (pageDirty) {
         const ok = await confirmBox({ title: 'Leave without saving?', text: 'You have unsaved changes on this page.', okText: 'Leave', danger: true });
         if (!ok) { skipNext = true; location.hash = lastHash; return; }

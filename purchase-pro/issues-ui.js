@@ -76,7 +76,7 @@
         const rows = issues.filter(i => match(i, i.issue_no) && ofType(i) && (!ui.openOnly || (istat[i.id]?.remaining ?? i.net_wt) > 0.0005));
         $('#ivTable').innerHTML = `<thead><tr><th>Date</th><th>Issue no</th><th>Worker</th><th>Voucher type · item</th><th style="text-align:right">Issued</th><th style="text-align:right">Received</th><th style="text-align:right">Pending</th><th>Status</th><th style="text-align:right">Days</th></tr></thead>
           <tbody>${rows.length ? rows.map(i => { const s = istat[i.id] || { received: 0, remaining: i.net_wt, status: 'OPEN', days: 0 }; const [lbl, cls] = STATUS[s.status];
-            return `<tr data-kind="issue" data-id="${i.id}"><td>${esc(fmtDate(i.issue_date))}</td><td class="mono cell-main">${esc(i.issue_no)}</td><td class="cell-main">${esc(i.party_name)}</td>
+            return `<tr data-kind="issue" data-id="${i.id}"><td>${esc(fmtDate(i.issue_date))}</td><td class="mono cell-main"><a class="go plink" href="#/issue/${i.id}">${esc(i.issue_no)}</a></td><td class="cell-main"><a class="go plink" href="#/ledger/${i.party_id}">${esc(i.party_name)}</a></td>
               <td>${esc([i.item_type, i.description].filter(Boolean).join(' · ') || '—')}</td><td class="mono" style="text-align:right">${gm(i.net_wt)}</td>
               <td class="mono" style="text-align:right">${s.received ? gm(s.received) : '—'}</td><td class="mono cell-main" style="text-align:right">${s.remaining > 0.0005 ? gm(s.remaining) : '—'}</td>
               <td><span class="tag ${cls}">${lbl}</span></td><td class="mono" style="text-align:right;${s.remaining > 0.0005 && s.days > 15 ? 'color:var(--bad);font-weight:700' : ''}">${s.remaining > 0.0005 ? s.days : ''}</td></tr>`; }).join('')
@@ -88,8 +88,8 @@
         const rows = receipts.filter(r => match(r, r.receipt_no));
         $('#ivTable').innerHTML = `<thead><tr><th>Date</th><th>Receipt no</th><th>Worker</th><th style="text-align:right">Received</th><th>Against issues</th><th style="text-align:right">Extra (carried)</th></tr></thead>
           <tbody>${rows.length ? rows.map(r => { const l = rlinks[r.id] || { links: [], extra: 0 };
-            return `<tr data-kind="receipt" data-id="${r.id}"><td>${esc(fmtDate(r.receipt_date))}</td><td class="mono cell-main">${esc(r.receipt_no || '—')}</td><td class="cell-main">${esc(r.party_name)}</td>
-              <td class="mono cell-main" style="text-align:right">${gm(r.net_wt)}</td><td style="font-size:12.5px">${l.links.map(x => `${esc(x.to)} <span class="dim">${gm(x.amount)}</span>`).join('<br>') || '—'}</td>
+            return `<tr data-kind="receipt" data-id="${r.id}"><td>${esc(fmtDate(r.receipt_date))}</td><td class="mono cell-main"><a class="go plink" href="#/receipt/${r.id}">${esc(r.receipt_no || '—')}</a></td><td class="cell-main"><a class="go plink" href="#/ledger/${r.party_id}">${esc(r.party_name)}</a></td>
+              <td class="mono cell-main" style="text-align:right">${gm(r.net_wt)}</td><td style="font-size:12.5px">${l.links.map(x => `${/^i\d+$/.test(x.key || '') ? `<a class="go plink" href="#/issue/${x.key.slice(1)}">${esc(x.to)}</a>` : esc(x.to)} <span class="dim">${gm(x.amount)}</span>`).join('<br>') || '—'}</td>
               <td class="mono" style="text-align:right">${l.extra > 0.0005 ? `<span class="tag EXPENSE">${gm(l.extra)}</span>` : '—'}</td></tr>`; }).join('')
             : '<tr><td colspan="6"><div class="empty"><b>No receipt vouchers</b>Click "+ Receipt voucher" to add one.</div></td></tr>'}</tbody>`
           + (rows.length ? `<tfoot><tr class="foot-row"><td colspan="3">Total · ${rows.length} receipt(s)</td><td class="mono" style="text-align:right">${gm(rows.reduce((t, r) => t + val(r.net_wt), 0))}</td><td></td><td class="mono" style="text-align:right">${gm(rows.reduce((t, r) => t + Math.max(0, val((rlinks[r.id] || {}).extra)), 0))}</td></tr></tfoot>` : '');
@@ -290,7 +290,7 @@
   }
 
   // ── Receipt voucher: only that worker's open issues can be linked ──
-  async function openReceipt(x, view) {
+  async function openReceipt(x, view, opts = {}) {
     const parties = await PP.loadParties(true);
     await drawerShell(x ? `Receipt ${x.receipt_no || ''}` : 'New receipt voucher', x, `
       <div class="form-sec"><div class="fgrid">
@@ -371,12 +371,21 @@
       const body = { firm: S.firm, party_id: partyId, receipt_no: $('#rcNo').value, receipt_date: $('#rcDate').value, pcs: $('#rcPcs').value, gross_wt: $('#rcGross').value, net_wt: $('#rcNet').value, issue_ids: picked, bill_id: $('#rcBill').value || null, notes: $('#rcNotes').value };
       try {
         x ? await api('/receipts/' + x.id, { method: 'PUT', body }) : await api('/receipts', { method: 'POST', body });
-        toast('Receipt saved.'); PP.stamp?.('RECEIVED'); PP.closeDrawer(true); viewIssues(view);
+        toast('Receipt saved.'); PP.stamp?.('RECEIVED'); PP.closeDrawer(true); opts.onSaved ? opts.onSaved() : viewIssues(view);
       } catch (e) { $('#dErr').innerHTML = `<div class="form-err">${esc(e.message)}</div>`; }
     };
-    if (x) $('#dDel').onclick = () => del('receipts', x, 'this receipt', view);
+    if (x) $('#dDel').onclick = () => del('receipts', x, 'this receipt', view, opts.onSaved);
   }
 
   PP.views.issues = viewIssues;
   PP.openIssue = openIssue; // the MC section opens the same form (type OTHERS)
+  // Open one issue / receipt voucher by id from any page (quick links #/issue/<id>, #/receipt/<id>)
+  PP.openVoucher = async (kind, id) => {
+    try {
+      const x = await api(`/${kind === 'issue' ? 'issues' : 'receipts'}/${id}`);
+      if (x.firm && x.firm !== S.firm) { S.firm = x.firm; store.set('pp_firm', S.firm); document.querySelectorAll('#firmSwitch button').forEach(b => b.classList.toggle('on', Number(b.dataset.firm) === S.firm)); }
+      const view = $('#view'), onSaved = () => PP.route();
+      kind === 'issue' ? openIssue(x, view, { onSaved }) : openReceipt(x, view, { onSaved });
+    } catch (e) { toast(e.message, true); }
+  };
 })();

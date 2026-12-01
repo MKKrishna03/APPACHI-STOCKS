@@ -156,7 +156,7 @@
         <div class="table-wrap"><table class="grid led-table">
           <thead><tr><th>Date</th><th>Particulars</th><th style="text-align:right">Bill (+)</th><th style="text-align:right">Paid (−)</th><th style="text-align:right">Balance</th><th style="text-align:right">Gold out</th><th style="text-align:right">Gold in</th><th style="text-align:right">Gold bal</th></tr></thead>
           <tbody>${a.ledger.length ? a.ledger.map(r => {
-            const link = r.type === 'BILL' ? `#/bills/${r.id}` : (r.type === 'PAYMENT' || r.type === 'RECEIVED' || r.type === 'ROUNDOFF') ? `#/payments/${r.id}` : r.type === 'ISSUE' || r.type === 'RECEIPT' ? '#/issues' : '';
+            const link = r.type === 'BILL' ? `#/bill/${r.id}` : (r.type === 'PAYMENT' || r.type === 'RECEIVED' || r.type === 'ROUNDOFF') ? `#/payments/${r.id}` : r.type === 'ISSUE' ? `#/issue/${r.id}` : r.type === 'RECEIPT' ? `#/receipt/${r.id}` : '';
             return `<tr ${link ? `data-href="${link}"` : 'style="cursor:default"'} class="${r.type === 'BF' || r.type === 'OPENING' ? 'bf-row' : ''}">
               <td class="mono">${esc(fmtDate(r.date))}</td><td><div class="cell-main">${esc(r.ref)}${r.status === 'PARTIAL' ? ' <span class="tag EXPENSE no-print">part paid</span>' : r.status === 'UNPAID' ? ' <span class="tag bad no-print">unpaid</span>' : ''}</div>${r.note ? `<div class="cell-sub">${esc(r.note)}</div>` : ''}</td>
               <td class="mono" style="text-align:right">${r.debit ? rs(r.debit) : ''}</td><td class="mono" style="text-align:right">${r.credit ? rs(r.credit) : ''}</td>
@@ -373,12 +373,12 @@
             <td><input class="cin mono" type="date" data-i="${i}" data-f="date" value="${esc(r.date || '')}" /></td>
             <td><input class="cin mono" type="number" step="0.01" data-i="${i}" data-f="amount" value="${r.amount ?? ''}" style="text-align:right" />${r.row_ok === false ? '<div class="bad-t" style="font-size:11px">check this row</div>' : ''}</td>
             <td>${tag[r.status]}</td>
-            <td>${r.bill ? `<a href="#/bills/${r.bill.id}">${esc(r.bill.bill_no)}</a> <span class="dim">${esc(fmtDate(r.bill.bill_date))} · ${rs(r.bill.total)}</span>` : `<a class="dim" href="#/bills/new">+ Enter bill</a>`}</td>
+            <td>${r.bill ? `<a href="#/bill/${r.bill.id}">${esc(r.bill.bill_no)}</a> <span class="dim">${esc(fmtDate(r.bill.bill_date))} · ${rs(r.bill.total)}</span>` : `<a class="dim" href="#/bills/new">+ Enter bill</a>`}</td>
             <td><button class="ghost-btn" data-del="${i}" title="Remove this row">×</button></td></tr>`).join('')}
             <tr><td></td><td colspan="6"><button class="ghost-btn" id="sAdd">+ Add a row the AI missed</button></td></tr>
           </tbody></table></div>
         ${cmp.extra.length ? `<div style="margin-top:16px"><b>Entered here but not on the statement</b>
-          <table class="grid compact" style="margin-top:6px"><tbody>${cmp.extra.map(b => `<tr data-href="#/bills/${b.id}"><td><a href="#/bills/${b.id}">${esc(b.bill_no)}</a></td><td class="dim">${esc(fmtDate(b.bill_date))}</td><td class="mono" style="text-align:right">${rs(b.total)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          <table class="grid compact" style="margin-top:6px"><tbody>${cmp.extra.map(b => `<tr data-href="#/bill/${b.id}"><td><a href="#/bill/${b.id}">${esc(b.bill_no)}</a></td><td class="dim">${esc(fmtDate(b.bill_date))}</td><td class="mono" style="text-align:right">${rs(b.total)}</td></tr>`).join('')}</tbody></table></div>` : ''}
         <div class="stmt-h" style="margin-top:20px">Payments on the statement</div>
         <div class="table-wrap"><table class="grid stmt-table stmt-pays">
           <thead><tr><th>#</th><th>Date</th><th>Details</th><th style="text-align:right">Amount</th><th>Result</th><th>Our payment</th><th></th></tr></thead>

@@ -53,7 +53,7 @@
         const links = (u.links || []).map(l => `${esc(l.to)} <span class="dim">${rs(l.amount)}</span>`).join('<br>');
         return `<tr data-id="${p.id}">
           <td>${esc(fmtDate(p.pay_date))}</td>
-          <td><div class="cell-main">${esc(p.party_name || '—')}</div>${p.direction === 'RECEIVED' ? '<div class="cell-sub" style="color:var(--info)">Money received from supplier</div>' : ''}${p.chittai ? `<div class="cell-sub"><span class="tag plain mono">${esc(p.chittai.no)}</span> ${p.chittai.weight} g × ${rs(p.chittai.rate)}</div>` : ''}</td>
+          <td><div class="cell-main">${p.party_id ? `<a class="go plink" href="#/ledger/${p.party_id}">${esc(p.party_name || '—')}</a>` : '—'}</div>${p.direction === 'RECEIVED' ? '<div class="cell-sub" style="color:var(--info)">Money received from supplier</div>' : ''}${p.chittai ? `<div class="cell-sub"><span class="tag plain mono">${esc(p.chittai.no)}</span> ${p.chittai.weight} g × ${rs(p.chittai.rate)}</div>` : ''}</td>
           <td>${p.parts?.length > 1 ? p.parts.map(x => `<div>${esc(MODE_LABEL[x.mode] || x.mode)} <span class="mono dim">${rs(x.amount)}</span></div>`).join('') : `<div>${esc(MODE_LABEL[p.mode] || p.mode || '')}</div>`}<div class="cell-sub mono">${esc(p.reference || '')}</div></td>
           <td class="mono cell-main" style="text-align:right">${rs(p.amount)}${p.round_off ? `<div class="cell-sub">${p.round_off > 0 ? '+' : '−'} ${rs(Math.abs(p.round_off))} round off</div>` : ''}</td>
           <td style="font-size:12.5px">${links || (p.direction === 'RECEIVED' ? '—' : '<span class="dim">No bill yet</span>')}</td>

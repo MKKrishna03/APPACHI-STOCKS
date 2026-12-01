@@ -87,7 +87,7 @@
       return `<div class="card ib-card">
         <div class="ib-img" data-view="${esc(r.done_url || r.url)}" title="Open full size">${img}</div>
         <div class="ib-meta">
-          ${r.bill_id ? `<a class="cell-main" href="#/bills/${r.bill_id}">${esc(r.bill_no)}</a> <span class="ph-kind">${esc(KL()[r.kind] || r.kind || '')}</span><div>${esc(r.party_name || '')}</div>` : '<span class="dim">Bill deleted later</span>'}
+          ${r.bill_id ? `<a class="cell-main" href="#/bill/${r.bill_id}">${esc(r.bill_no)}</a> <span class="ph-kind">${esc(KL()[r.kind] || r.kind || '')}</span><div>${esc(r.party_name || '')}</div>` : '<span class="dim">Bill deleted later</span>'}
           <div class="dim ib-when">Snapped ${when}</div>
         </div></div>`;
     }

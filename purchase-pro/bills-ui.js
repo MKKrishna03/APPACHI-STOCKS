@@ -80,7 +80,7 @@
         <tr data-id="${b.id}">
           <td>${esc(fmtDate(b.bill_date))}</td>
           <td class="mono cell-main">${esc(b.bill_no)}</td>
-          <td><div class="cell-main">${esc(b.party_name || '—')}</div></td>
+          <td><div class="cell-main">${b.party_id ? `<a class="go plink" href="#/ledger/${b.party_id}">${esc(b.party_name || '—')}</a>` : '—'}</div></td>
           <td><span class="tag ${KIND_TAG[b.kind]}">${KIND_LABEL[b.kind]}</span></td>
           <td class="mono" style="text-align:right">${b.net_wt ? gm(b.net_wt) : '—'}</td>
           <td class="mono" style="text-align:right">${rs(b.taxable + b.other_charges)}</td>
@@ -109,7 +109,7 @@
       draw();
     };
     $('#noPhotoChip').onclick = (e) => { ui.nophoto = !ui.nophoto; e.target.classList.toggle('on', ui.nophoto); draw(); };
-    $('#billRows').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) location.hash = '#/bills/' + tr.dataset.id; };
+    $('#billRows').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) viewBill(Number(tr.dataset.id)); };
     $('#newBillBtn').onclick = () => { location.hash = '#/bills/new'; };
   }
 
@@ -771,6 +771,70 @@
       };
     }
   }
+
+  // ═════════════════════════════ VIEW POPUP ═════════════════════════════
+  // Clicking a bill anywhere first shows it read-only; Edit opens the editor.
+  async function viewBill(id) {
+    PP.openDrawer('<div class="drawer-body"><div class="dim">Loading…</div></div>');
+    let b, acc = null, ivs = [];
+    try {
+      b = await api('/bills/' + Number(id));
+      [acc, ivs] = await Promise.all([
+        api(`/accounts/${b.party_id}?firm=${b.firm}`).catch(() => null),
+        b.issue_ids?.length ? api(`/issues?firm=${b.firm}&party_id=${b.party_id}`).catch(() => []) : [],
+      ]);
+    } catch (e) { PP.openDrawer(`<div class="drawer-body"><div class="form-err">${esc(e.message)}</div><button class="btn" id="bvX">Close</button></div>`); $('#bvX').onclick = () => PP.hideDrawer(); return; }
+    const ab = acc && (acc.bills || []).find(x => x.id === b.id);
+    const firm = (S.ref.firms.find(f => f.id === b.firm) || {}).short || '';
+    const isPdf = (u) => /\.pdf($|\?)/i.test(u);
+    const neg = b.sign < 0;
+    const gst = val(b.cgst) + val(b.sgst) + val(b.igst);
+    const row = (k, v, cls = '') => `<tr class="${cls}"><td>${k}</td><td>${v}</td></tr>`;
+    const status = ab && ab.sign > 0 ? (ab.status === 'PAID' ? '<span class="tag HALLMARK">Paid</span>' : ab.status === 'PARTIAL' ? `<span class="tag EXPENSE">Part paid · due ${rs(ab.due)}</span>` : `<span class="tag bad">Unpaid · ${rs(ab.due)}</span>`) : '';
+    const linkOf = (l) => /^p\d+$/.test(l.key) ? `<a class="go plink" href="#/payments/${l.key.slice(1)}">${esc(l.to)}</a>` : /^b\d+$/.test(l.key) ? `<a class="go plink" href="#/bill/${l.key.slice(1)}">${esc(l.to)}</a>` : esc(l.to);
+    PP.openDrawer(`<div class="drawer-head"><div class="drawer-title">${esc(KIND_LABEL[b.kind] || 'Bill')} ${esc(b.bill_no)} <span class="tag plain">${esc(firm)}</span>${b.deleted_at ? ' <span class="tag bad">Deleted</span>' : ''}<button class="x-btn" id="bvX">×</button></div>
+        <div class="drawer-meta">Entered ${esc(fmtWhen(b.created_at))}${b.created_by_name ? ' by ' + esc(b.created_by_name) : ''}${b.updated_at ? ` · Edited ${esc(fmtWhen(b.updated_at))}${b.updated_by_name ? ' by ' + esc(b.updated_by_name) : ''}` : ''}</div></div>
+      <div class="drawer-body">
+        <div class="bv-grid">
+          <div><div class="k">Supplier</div><div class="v"><a class="go plink" href="#/ledger/${b.party_id}">${esc(b.party_name || '—')}</a></div></div>
+          <div><div class="k">Bill date</div><div class="v">${esc(fmtDate(b.bill_date))}</div></div>
+          <div><div class="k">Type</div><div class="v"><span class="tag ${KIND_TAG[b.kind]}">${KIND_LABEL[b.kind]}</span></div></div>
+          <div><div class="k">Status</div><div class="v">${status || '—'}</div></div>
+        </div>
+        ${b.items?.length ? `<div class="bv-sec">Items</div><div class="table-wrap"><table class="grid compact"><thead><tr><th>Item</th><th style="text-align:right">Pcs</th><th style="text-align:right">Net wt</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th></tr></thead>
+          <tbody>${b.items.map(it => `<tr><td>${esc(it.description || '—')}${it.huid ? ` <span class="dim mono">${esc(it.huid)}</span>` : ''}</td><td class="mono" style="text-align:right">${it.pcs || ''}</td><td class="mono" style="text-align:right">${it.net_wt ? gm(it.net_wt) : ''}</td><td class="mono" style="text-align:right">${it.rate ? rs(it.rate) : ''}</td><td class="mono" style="text-align:right">${rs(it.amount)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        <table class="bv-tot">
+          ${b.net_wt ? row('Net weight', gm(b.net_wt)) : ''}
+          ${row('Taxable', rs(val(b.taxable)))}
+          ${val(b.other_charges) ? row('Other charges', rs(b.other_charges)) : ''}
+          ${gst ? row(val(b.igst) ? 'IGST' : 'CGST + SGST', rs(gst)) : ''}
+          ${val(b.round_off) ? row('Round off', rs(b.round_off)) : ''}
+          ${row('Total', rs(b.total))}
+          ${val(b.tds) ? row('TDS', '− ' + rs(b.tds)) : ''}
+          ${row(neg ? 'Net (reduces what we owe)' : 'Net payable', (neg ? '− ' : '') + rs(b.net), 'big')}
+        </table>
+        ${ab && ab.links?.length ? `<div class="bv-sec">${neg ? 'Used against' : 'Paid by'}</div>${ab.links.map(l => `<div>${linkOf(l)} <span class="mono dim">${rs(l.amount)}</span></div>`).join('')}` : ''}
+        ${b.issue_ids?.length ? `<div class="bv-sec">Issue vouchers received back</div>${b.issue_ids.map(iid => { const i = ivs.find(x => x.id === Number(iid)); return `<div><a class="go plink" href="#/issue/${iid}">Issue ${esc(i ? i.issue_no : '#' + iid)}</a>${i ? ` <span class="mono dim">${gm(i.net_wt)} · ${esc(fmtDate(i.issue_date))}</span>` : ''}</div>`; }).join('')}` : ''}
+        ${b.notes ? `<div class="bv-sec">Notes</div><div>${esc(b.notes)}</div>` : ''}
+        <div class="bv-sec">Photos</div>
+        ${b.photos.length ? `<div class="bv-photos">${b.photos.map(u => `<a href="${esc(u)}" target="_blank" rel="noopener">${isPdf(u) ? 'PDF' : `<img src="${esc(u)}" alt="" />`}</a>`).join('')}</div>` : '<span class="tag bad">No photo</span>'}
+      </div>
+      <div class="drawer-foot">${b.deleted_at ? '' : '<button class="btn primary" id="bvEdit">Edit</button>'}<button class="btn" id="bvClose">Close</button><div class="spacer"></div>
+        <button class="btn" id="bvHist">History</button>${b.deleted_at ? '' : '<button class="btn danger" id="bvDel">Delete</button>'}</div>`);
+    $('#bvX').onclick = $('#bvClose').onclick = () => PP.hideDrawer();
+    $('#bvHist').onclick = () => PP.showHistory('bill', b.id, 'Bill ' + b.bill_no);
+    $('#bvEdit')?.addEventListener('click', () => {
+      PP.hideDrawer();
+      if (location.hash === '#/bills/' + b.id) PP.route(); else location.hash = '#/bills/' + b.id;
+    });
+    $('#bvDel')?.addEventListener('click', async () => {
+      const reason = await confirmBox({ title: `Delete bill ${b.bill_no}?`, text: 'It moves to the Recycle Bin and can be restored any time.', okText: 'Delete', danger: true, reason: true });
+      if (!reason) return;
+      try { await api('/bills/' + b.id, { method: 'DELETE', body: { reason } }); toast(`Bill ${b.bill_no} moved to Recycle Bin.`); PP.shred?.(`Bill ${b.bill_no}`); PP.hideDrawer(); PP.route(); }
+      catch (e) { toast(e.message, true); }
+    });
+  }
+  PP.viewBill = viewBill;
 
   PP.views.bills = viewBills;
   PP.billKindLabel = KIND_LABEL;

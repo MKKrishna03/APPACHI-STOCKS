@@ -29,7 +29,7 @@ function findUnusual({ by, parties, today, computeParty }) {
     for (const b of bills) {
       const k = b.kind + '|' + billNo(b.bill_no);
       if (!billNo(b.bill_no)) continue;
-      if (seen.has(k)) { const o = seen.get(k); add('dup_bill', b.id, pid, b.bill_date, 'Bill entered twice?', `${label(b)} ${rs(b.net)} — same bill no as the one on ${o.bill_date} (${rs(o.net)})`, `#/bills/${b.id}`); }
+      if (seen.has(k)) { const o = seen.get(k); add('dup_bill', b.id, pid, b.bill_date, 'Bill entered twice?', `${label(b)} ${rs(b.net)} — same bill no as the one on ${o.bill_date} (${rs(o.net)})`, `#/bill/${b.id}`); }
       else seen.set(k, b);
     }
 
@@ -56,9 +56,9 @@ function findUnusual({ by, parties, today, computeParty }) {
     const sc = p.state_code || (p.gstin ? String(p.gstin).slice(0, 2) : null);
     for (const b of bills) {
       const cs = (Number(b.cgst) || 0) + (Number(b.sgst) || 0), ig = Number(b.igst) || 0;
-      if (sc === HOME && ig > 0) add('gst_type', b.id, pid, b.bill_date, 'IGST for a Tamil Nadu supplier', `${label(b)}: IGST ${rs(ig)} — should be CGST + SGST`, `#/bills/${b.id}`);
-      else if (sc && sc !== HOME && cs > 0) add('gst_type', b.id, pid, b.bill_date, 'CGST/SGST for an other-state supplier', `${label(b)}: CGST+SGST ${rs(cs)} — should be IGST (state ${sc})`, `#/bills/${b.id}`);
-      else if (Math.abs((Number(b.cgst) || 0) - (Number(b.sgst) || 0)) > 1) add('gst_split', b.id, pid, b.bill_date, 'CGST and SGST differ', `${label(b)}: CGST ${rs(b.cgst)} vs SGST ${rs(b.sgst)}`, `#/bills/${b.id}`);
+      if (sc === HOME && ig > 0) add('gst_type', b.id, pid, b.bill_date, 'IGST for a Tamil Nadu supplier', `${label(b)}: IGST ${rs(ig)} — should be CGST + SGST`, `#/bill/${b.id}`);
+      else if (sc && sc !== HOME && cs > 0) add('gst_type', b.id, pid, b.bill_date, 'CGST/SGST for an other-state supplier', `${label(b)}: CGST+SGST ${rs(cs)} — should be IGST (state ${sc})`, `#/bill/${b.id}`);
+      else if (Math.abs((Number(b.cgst) || 0) - (Number(b.sgst) || 0)) > 1) add('gst_split', b.id, pid, b.bill_date, 'CGST and SGST differ', `${label(b)}: CGST ${rs(b.cgst)} vs SGST ${rs(b.sgst)}`, `#/bill/${b.id}`);
     }
 
     // 5. GST charged but the supplier has no GSTIN (one alarm per supplier)
@@ -73,7 +73,7 @@ function findUnusual({ by, parties, today, computeParty }) {
       const count = new Map(); for (const b of list) count.set(pct(b), (count.get(pct(b)) || 0) + 1);
       const [usual, n] = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
       if (n < 2) continue;
-      for (const b of list) if (Math.abs(pct(b) - usual) > 0.3) add('gst_pct', b.id, pid, b.bill_date, 'GST % not usual', `${label(b)}: GST ${pct(b)}% — this supplier is usually ${usual}%`, `#/bills/${b.id}`);
+      for (const b of list) if (Math.abs(pct(b) - usual) > 0.3) add('gst_pct', b.id, pid, b.bill_date, 'GST % not usual', `${label(b)}: GST ${pct(b)}% — this supplier is usually ${usual}%`, `#/bill/${b.id}`);
     }
 
     // 7. (Rate-per-gram check removed on purpose — rates move too much to judge.)
@@ -84,12 +84,12 @@ function findUnusual({ by, parties, today, computeParty }) {
       if (list.length < 4) continue;
       for (const b of list) {
         const m = median(list.filter(o => o !== b).map(o => o.net));
-        if (m > 0 && b.net > 3 * m && b.net - m > 10000) add('amount', b.id, pid, b.bill_date, 'Amount much bigger than usual', `${label(b)}: ${rs(b.net)} — this supplier's bills are usually ~${rs(m)}. Extra zero?`, `#/bills/${b.id}`);
+        if (m > 0 && b.net > 3 * m && b.net - m > 10000) add('amount', b.id, pid, b.bill_date, 'Amount much bigger than usual', `${label(b)}: ${rs(b.net)} — this supplier's bills are usually ~${rs(m)}. Extra zero?`, `#/bill/${b.id}`);
       }
     }
 
     // 9. Dated in the future
-    for (const b of bills) if (b.bill_date > today) add('future', 'b' + b.id, pid, b.bill_date, 'Future date', `${label(b)} is dated ${b.bill_date}`, `#/bills/${b.id}`);
+    for (const b of bills) if (b.bill_date > today) add('future', 'b' + b.id, pid, b.bill_date, 'Future date', `${label(b)} is dated ${b.bill_date}`, `#/bill/${b.id}`);
     for (const x of e.payments) if (x.pay_date > today) add('future', 'p' + x.id, pid, x.pay_date, 'Future date', `Payment ${rs(x.amount)} is dated ${x.pay_date}`, `#/payments/${x.id}`);
     for (const i of e.issues) if (i.issue_date > today) add('future', 'i' + i.id, pid, i.issue_date, 'Future date', `Issue ${i.issue_no} is dated ${i.issue_date}`, '#/issues');
 

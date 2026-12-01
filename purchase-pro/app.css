@@ -1062,3 +1062,19 @@ a.rc-row:hover { background: var(--surface-2); }
 @keyframes pfGulp { 30% { transform: scale(1.18, .9); } 60% { transform: scale(.94, 1.06); } }
 .ph-card[draggable="true"] { cursor: grab; }
 @media (max-width: 720px) { .ph-folder { display: none; } }
+
+/* clickable names / numbers inside tables: supplier → ledger, number → its voucher */
+a.plink { color: inherit; text-decoration: none; border-bottom: 1px dashed rgba(127,127,127,.5); }
+a.plink:hover { color: var(--gold); border-bottom-color: currentColor; }
+/* bill view popup */
+.bv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; margin-bottom: 16px; }
+.bv-grid .k { font-size: 11.5px; opacity: .65; text-transform: uppercase; letter-spacing: .04em; }
+.bv-grid .v { font-weight: 700; font-size: 15px; }
+.bv-tot { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.bv-tot td { padding: 5px 0; }
+.bv-tot td:last-child { text-align: right; font-family: var(--mono, monospace); }
+.bv-tot tr.big td { font-size: 20px; font-weight: 800; border-top: 1px solid rgba(127,127,127,.35); padding-top: 10px; }
+.bv-photos { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.bv-photos a { width: 84px; height: 84px; border-radius: 8px; overflow: hidden; background: var(--surface-3); display: flex; align-items: center; justify-content: center; font-weight: 700; color: var(--ink-2); }
+.bv-photos img { width: 100%; height: 100%; object-fit: cover; }
+.bv-sec { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; opacity: .65; margin: 18px 0 6px; }
