@@ -383,7 +383,8 @@ async function loadEmployees() {
       fetch('/api/employees?all=1'),
       fetch('/api/assignments/all'),
     ]);
-    allEmployees  = await empRes.json();
+    // Left staff (leaving date set in Staff Master) are not shown here; On hold ones are
+    allEmployees  = (await empRes.json()).filter(e => !(e.is_active === 0 && e.leaving_date));
     assignmentMap = await mapRes.json();
     render();
   } catch {
@@ -438,7 +439,7 @@ function render() {
           ${desig ? `<div class="emp-desig" style="margin-top:2px">${desig}</div>` : ''}
           ${isOutOfCity ? `<div class="emp-desig" style="margin-top:2px">🚗 Out of City</div>` : ''}
           <div class="emp-last-login">Last used: ${timeAgo(e.last_login)}</div>
-          ${isDisabled ? `<div class="disabled-badge">Disabled</div>` : ''}
+          ${isDisabled ? `<div class="disabled-badge">On hold</div>` : ''}
           <div class="emp-hint">Click to view details</div>
         </div>
       </div>`;
@@ -473,7 +474,7 @@ async function openModal(empId) {
   if (emp.gender)      tags.innerHTML += `<span class="mtag gender">${emp.gender.charAt(0) + emp.gender.slice(1).toLowerCase()}</span>`;
   const cityCat = emp.city_category || 'IN_CITY';
   tags.innerHTML += `<span class="mtag gender">${cityCat === 'OUT_OF_CITY' ? 'Out of City' : 'In City'}</span>`;
-  if (emp.is_active === 0) tags.innerHTML += `<span class="mtag gender" style="color:#ff5d5d">Not working</span>`;
+  if (emp.is_active === 0) tags.innerHTML += `<span class="mtag gender" style="color:#ff5d5d">On hold</span>`;
   // Details, status and access are edited only in Staff Master
   const editBtn = document.getElementById('mEditBtn');
   if (editBtn) { editBtn.href = '/staff.html?id=' + encodeURIComponent(emp.id); editBtn.style.display = isOwnerUser ? 'block' : 'none'; }

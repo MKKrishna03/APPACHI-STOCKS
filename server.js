@@ -5150,7 +5150,7 @@ app.post('/api/staff-invites/:id', requireAuth, async (req, res) => {
 app.get('/api/employees', async (req, res) => {
   try {
     const includeInactive = req.query.all === '1';
-    const sql = `SELECT id, name, alias_name, gender, designation, last_login, COALESCE(is_active,1) AS is_active, COALESCE(city_category,'IN_CITY') AS city_category FROM employees` +
+    const sql = `SELECT id, name, alias_name, gender, designation, last_login, COALESCE(is_active,1) AS is_active, COALESCE(city_category,'IN_CITY') AS city_category, leaving_date FROM employees` +
       (includeInactive ? '' : ` WHERE COALESCE(is_active,1) = 1`) +
       ` ORDER BY COALESCE(alias_name, name) ASC`;
     const r = await db.execute(sql);

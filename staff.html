@@ -370,7 +370,7 @@
       date: e.leaving_date || localDate(),
       from: (p && !payActive(p) && p.inactive_from) ? String(p.inactive_from).slice(0, 7) : '',
     };
-    if (!st.from) st.from = nextMonth(st.date.slice(0, 7));
+    if (!st.from) st.from = st.date.slice(0, 7);   // Left = off Payroll from the leaving month
 
     const back = document.createElement('div');
     back.className = 'dr-back';
@@ -439,17 +439,18 @@
       let stocksLine, payLine;
       if (!inStocks) stocksLine = ['off', 'Not in the Stocks app', `<button type="button" class="btn" data-addstocks style="height:30px;font-size:12px">Add to Stocks app</button>`];
       else if (st.v === 'WORKING') stocksLine = ['on', e.registered ? 'Can sign in and gets stocks' : 'Can sign up and gets stocks', ''];
-      else stocksLine = ['off', 'Signed out, can\'t sign in · their stocks from today are given to others', ''];
+      else if (st.v === 'LEFT') stocksLine = ['off', 'Removed from Stocks · can\'t sign in · their stocks from today go to others', ''];
+      else stocksLine = ['off', 'Signed out, can\'t sign in · their stocks from today go to others', ''];
       if (!payroll) payLine = ['off', 'Payroll not reachable', ''];
       else if (!p) payLine = ['off', 'Not on payroll', ''];
-      else if (st.v === 'LEFT') payLine = ['warn', st.from === nextM ? `${fmtMonth(thisM)} paid as usual · inactive from ${fmtMonth(st.from)}` : `Inactive from ${fmtMonth(st.from)} — no attendance from then`, ''];
+      else if (st.v === 'LEFT') payLine = ['warn', st.from === nextM ? `${fmtMonth(thisM)} paid as usual · inactive from ${fmtMonth(st.from)}` : `Removed from Payroll from ${fmtMonth(st.from)} · days already marked are still paid`, ''];
       else payLine = ['on', st.v === 'HOLD' ? 'Active — mark their days as leave' : 'Active', ''];
       body.innerHTML = `<div class="st-pick">${opts.map(k => `<button type="button" data-st="${k}" class="st-${k.toLowerCase()}${st.v === k ? ' on' : ''}"><b>${STATUS[k]}</b><span>${desc[k]}</span></button>`).join('')}</div>
         ${st.v === 'LEFT' ? `<div class="grid" style="margin-top:14px">
           <div class="f"><label for="stDate">Last working day</label><input id="stDate" type="date" value="${esc(st.date)}"></div>
           ${p ? `<div class="f"><label for="stFrom">Payroll inactive from</label><select id="stFrom">
-            <option value="${nextM}"${st.from === nextM ? ' selected' : ''}>${fmtMonth(nextM)} — pay ${fmtMonth(thisM)} as usual</option>
-            <option value="${thisM}"${st.from === thisM ? ' selected' : ''}>${fmtMonth(thisM)} — stop now</option>
+            <option value="${thisM}"${st.from === thisM ? ' selected' : ''}>${fmtMonth(thisM)} — remove from Payroll now</option>
+            <option value="${nextM}"${st.from === nextM ? ' selected' : ''}>${fmtMonth(nextM)} — keep in Payroll till month end</option>
             ${[thisM, nextM].includes(st.from) ? '' : `<option value="${st.from}" selected>${fmtMonth(st.from)} — as it is now</option>`}</select></div>` : ''}
         </div>` : ''}
         <div class="sys">
@@ -461,7 +462,7 @@
         : e.issues.length ? `<span class="sync bad" title="${esc(e.issues.join(' · '))}">⚠ ${esc(e.issues[0])}${e.issues.length > 1 ? ' +' + (e.issues.length - 1) : ''} — Save fixes it</span>`
         : '<span class="sync ok">✓ Stocks and Payroll match</span>';
       body.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.v = b.dataset.st; drawStatus(); });
-      const sd = D('#stDate'); if (sd) sd.onchange = () => { if (!sd.value) return; const stopNow = st.from === st.date.slice(0, 7); st.date = sd.value; st.from = stopNow ? st.date.slice(0, 7) : nextMonth(st.date.slice(0, 7)); drawStatus(); };
+      const sd = D('#stDate'); if (sd) sd.onchange = () => { if (!sd.value) return; const keep = st.from === nextMonth(st.date.slice(0, 7)); st.date = sd.value; st.from = keep ? nextMonth(st.date.slice(0, 7)) : st.date.slice(0, 7); drawStatus(); };
       const sf = D('#stFrom'); if (sf) sf.onchange = () => { st.from = sf.value; drawStatus(); };
       const as = D('[data-addstocks]'); if (as) as.onclick = addToStocks;
     }

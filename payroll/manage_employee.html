@@ -176,10 +176,14 @@
     });
     currentEmployees = all;
     const activeEmps = all.filter(e => e.status === 'ACTIVE');
-    const inactiveEmps = all.filter(e => e.status !== 'ACTIVE');
+    // Left staff (inactive from this month or earlier) are no longer listed here — see Staff Master → Left.
+    // Only those still being paid till month end (inactive from a later month) stay, in the Inactive group.
+    const now = new Date(), thisMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    const inactiveEmps = all.filter(e => e.status !== 'ACTIVE' && String(e.inactive_from || '').slice(0, 7) > thisMonth);
+    currentEmployees = activeEmps.concat(inactiveEmps);
     const tbody = document.getElementById('empBody');
     tbody.innerHTML = '';
-    document.getElementById('emp_count').textContent = all.length + ' employees';
+    document.getElementById('emp_count').textContent = currentEmployees.length + ' employees';
 
     activeEmps.forEach((emp, i) => tbody.appendChild(buildEmpRow(emp, i + 1)));
 
@@ -191,7 +195,7 @@
           <div class="flex-row" style="gap:8px;align-items:center;">
             <i class="fa-solid fa-chevron-right inactive-toggle-icon" style="font-size:11px;color:var(--c-text3);transition:var(--tr);"></i>
             <span style="font-size:12px;font-weight:600;color:var(--c-text3);">
-              Inactive Employees (${inactiveEmps.length})
+              Leaving at month end (${inactiveEmps.length})
             </span>
           </div>
         </td>
