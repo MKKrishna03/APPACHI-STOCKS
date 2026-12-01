@@ -2010,12 +2010,12 @@ app.get('/api/staff', staffOwner, async (req, res) => {
     const f = await db.execute(`SELECT emp_id, kind, mime, name, uploaded_at FROM employee_files`);
     const files = {};
     for (const x of f.rows) (files[x.emp_id] ||= {})[x.kind] = { mime: x.mime, name: x.name, uploaded_at: x.uploaded_at };
-    res.json(r.rows.map(e => ({
+    res.json({ pages: PAGE_KEYS, staff: r.rows.map(e => ({
       id: Number(e.id), name: e.name, alias_name: e.alias_name, gender: e.gender, designation: e.designation,
       city_category: e.city_category, phone: e.phone, address: e.address, joining_date: e.joining_date, leaving_date: e.leaving_date,
       invite_code: e.invite_code, registered: !!e.registered_at, last_login: e.last_login, active: !!Number(e.is_active),
       owner: ADMIN_EMP_IDS.has(Number(e.id)), pages: tickedOf(e.id), files: files[e.id] || {},
-    })));
+    })) });
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
 
@@ -2043,6 +2043,23 @@ app.put('/api/staff/:id', staffOwner, async (req, res) => {
     setDesignations(d.rows);
     res.json({ ok: true });
   } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// Staff status in one call: WORKING (login on), HOLD (login off, still paid),
+// LEFT (login off + leaving date). Payroll's own status is set by the Staff page.
+app.put('/api/staff/:id/status', staffOwner, async (req, res) => {
+  const id = Number(req.params.id);
+  const status = String(req.body?.status || '').toUpperCase();
+  const ld = req.body?.leaving_date || null;
+  if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Invalid ID' });
+  if (!['WORKING', 'HOLD', 'LEFT'].includes(status)) return res.status(400).json({ error: 'Unknown status' });
+  if (status === 'LEFT' && !(ld && DATE_RE.test(ld))) return res.status(400).json({ error: 'Pick the last working day' });
+  if (String(req.session.userId) === String(id)) return res.status(400).json({ error: 'Cannot change your own status' });
+  try {
+    const out = await setEmpActive(id, status === 'WORKING');
+    await db.execute({ sql: 'UPDATE employees SET leaving_date = ? WHERE id = ?', args: [status === 'LEFT' ? ld : null, id] });
+    res.json({ ...out, status });
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
 });
 
 // Rename a short name everywhere it is stored (stock history, assignments, leaves, swaps, streaks, "done by" columns…)
@@ -5207,10 +5224,20 @@ app.post('/api/employees/:id/toggle-active', requireAuth, async (req, res) => {
   if (!Number.isInteger(empId) || empId <= 0) return res.status(400).json({ error: 'Invalid ID' });
   if (String(req.session.userId) === String(empId)) return res.status(400).json({ error: 'Cannot disable yourself' });
   try {
-    const r = await db.execute({ sql: 'SELECT COALESCE(alias_name, name) AS alias, COALESCE(is_active,1) AS is_active FROM employees WHERE id = ?', args: [empId] });
+    const r = await db.execute({ sql: 'SELECT COALESCE(is_active,1) AS is_active FROM employees WHERE id = ?', args: [empId] });
     if (!r.rows.length) return res.status(404).json({ error: 'Employee not found' });
+    res.json(await setEmpActive(empId, !Number(r.rows[0].is_active)));
+  } catch (err) { res.status(err.status || 500).json({ error: err.message }); }
+});
+
+// Turn a Stocks login on/off (does nothing if already that way). Turning off signs
+// them out and frees their saved stock slots from today on.
+async function setEmpActive(empId, nowActive) {
+  {
+    const r = await db.execute({ sql: 'SELECT COALESCE(alias_name, name) AS alias, COALESCE(is_active,1) AS is_active FROM employees WHERE id = ?', args: [empId] });
+    if (!r.rows.length) throw Object.assign(new Error('Employee not found'), { status: 404 });
     const alias = r.rows[0].alias;
-    const nowActive = !r.rows[0].is_active; // currently inactive → toggle to active
+    if (!!Number(r.rows[0].is_active) === !!nowActive) return { ok: true, id: empId, is_active: !!nowActive, reassigned: [] };
     await db.execute({ sql: 'UPDATE employees SET is_active = ? WHERE id = ?', args: [nowActive ? 1 : 0, empId] });
 
     let reassigned = [];
@@ -5235,9 +5262,9 @@ app.post('/api/employees/:id/toggle-active', requireAuth, async (req, res) => {
         reassigned.push(...forThisDate.map(x => ({ ...x, date: row.date })));
       }
     }
-    res.json({ ok: true, id: empId, is_active: nowActive, reassigned });
-  } catch (err) { res.status(500).json({ error: err.message }); }
-});
+    return { ok: true, id: empId, is_active: nowActive, reassigned };
+  }
+}
 
 // ─── Set employee's city category (OWNER only) ─────────────────────────────────
 app.post('/api/employees/:id/city-category', requireAuth, async (req, res) => {

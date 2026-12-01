@@ -4,7 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Manage Employees · APPACHI Payroll</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
   <link rel="stylesheet" href="theme.css">
   <style>
@@ -71,17 +70,7 @@
       <!-- IMPORT / EXPORT ROW -->
       <div class="flex-between" style="margin-bottom:18px;">
         <div class="flex-row">
-          <label class="file-input-wrap">
-            <i class="fa-solid fa-file-arrow-up"></i>
-            <span id="file-label">Import Excel (.xlsx)</span>
-            <input type="file" id="excelFile" accept=".xlsx,.xls" onchange="updateFileLabel(this)">
-          </label>
-          <button class="btn btn-success btn-sm" onclick="importExcel()">
-            <i class="fa-solid fa-upload"></i> Import
-          </button>
-          <button class="btn btn-cyan btn-sm" onclick="downloadTemplate()">
-            <i class="fa-solid fa-download"></i> Template
-          </button>
+          <span style="font-size:12px;color:var(--c-text3);"><i class="fa-solid fa-circle-info"></i> View only — add, edit, status and delete are in <a href="/staff.html" style="color:#a5b4fc;font-weight:600;">Staff Master</a></span>
           <button class="btn btn-ghost btn-sm" onclick="downloadCSV()">
             <i class="fa-solid fa-file-csv"></i> Download CSV
           </button>
@@ -123,11 +112,6 @@
 
 <script src="theme.js"></script>
 <script>
-  function updateFileLabel(input) {
-    const lbl = document.getElementById('file-label');
-    lbl.textContent = input.files[0] ? input.files[0].name : 'Import Excel (.xlsx)';
-  }
-
   let currentEmployees = [];
 
   function buildEmpRow(emp, sno) {
@@ -165,13 +149,10 @@
       <td style="font-weight:700;color:#34d399;">₹${emp.salary_after_deduction||0}</td>
       <td>
         <div class="flex-row" style="gap:5px;">
-          <!-- Active / left is set in Staff Master (Mark as left / Rejoin) so the Stocks login follows -->
-          <button class="btn btn-primary btn-xs" onclick="editEmp('${emp.employee_id}')">
-            <i class="fa-solid fa-pen"></i>
-          </button>
-          <button class="btn btn-danger btn-xs" onclick="deleteEmp(this)" data-id="${emp.employee_id}">
-            <i class="fa-solid fa-trash"></i>
-          </button>
+          <!-- Edit, status and delete live only in Staff Master -->
+          <a class="btn btn-ghost btn-xs" href="/staff.html?id=${encodeURIComponent(emp.employee_id)}" title="Open in Staff Master">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Open
+          </a>
         </div>
       </td>
     `;
@@ -264,46 +245,6 @@
     }
   }
 
-  function editEmp(id) { window.location.href = `/staff.html?id=${encodeURIComponent(id)}`; }
-
-  async function updateStatus(btn) {
-    const id = btn.getAttribute('data-id');
-    const currentStatus = btn.getAttribute('data-status');
-    const newStatus = currentStatus === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    const month = prompt(newStatus === 'INACTIVE' ? 'Inactive from month (YYYY-MM):' : 'Active from month (YYYY-MM):');
-    if (!month) return;
-    const res = await fetch(`/payroll/api/employees/status/${id}`, {
-      method:'PUT', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({ status:newStatus, month })
-    });
-    const result = await res.json();
-    if (result.success) { showToast('Status updated!','success'); loadEmployees(); }
-    else showToast('Error: ' + result.error,'error');
-  }
-
-  async function deleteEmp(btn) {
-    const id = btn.getAttribute('data-id');
-    if (!confirm('Delete this employee? This cannot be undone.')) return;
-    const res = await fetch(`/payroll/api/employees/${id}`, { method:'DELETE' });
-    const result = await res.json();
-    if (result.success) { showToast('Employee deleted','success'); loadEmployees(); }
-    else showToast('Error: ' + result.error,'error');
-  }
-
-  function downloadTemplate() {
-    const headers = ['STATUS','TYPE','EMPLOYEE ID','EMPLOYEE NAME','ALIAS NAME',
-      'ACCOUNT NUMBER','GENDER','DESIGNATION','MOP','SALARY (Gross Pay)','PF ENABLE','ESIC ENABLE','ALLOWANCE'];
-    const sample = ['ACTIVE','STAFF','101','RAJESH KUMAR','RAJESH','12345678901234','MALE','GOLDSMITH','CASH','15000','YES','NO',''];
-    const notes  = ['ACTIVE or INACTIVE','STAFF or OTHERS','Unique number','Full name','Short/display name',
-      'Required if BANK','MALE or FEMALE','Job title','CASH or BANK','Monthly gross','YES or NO','YES or NO','Optional'];
-    const ws = XLSX.utils.aoa_to_sheet([headers, sample, notes]);
-    ws['!cols'] = [{wch:12},{wch:8},{wch:12},{wch:22},{wch:16},{wch:20},{wch:8},{wch:16},{wch:6},{wch:18},{wch:10},{wch:12},{wch:10}];
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Employees');
-    XLSX.writeFile(wb, 'employee_import_template.xlsx');
-    showToast('Template downloaded','success');
-  }
-
   function csvField(val) {
     const s = val === null || val === undefined ? '' : String(val);
     return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -336,54 +277,6 @@
     a.remove();
     URL.revokeObjectURL(url);
     showToast('CSV downloaded — ' + currentEmployees.length + ' employees', 'success');
-  }
-
-  async function importExcel() {
-    const file = document.getElementById('excelFile').files[0];
-    if (!file) return showToast('Please select a file first','warning');
-    const reader = new FileReader();
-    reader.onload = async function(e) {
-      const data = new Uint8Array(e.target.result);
-      const workbook = XLSX.read(data, { type:'array' });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows  = XLSX.utils.sheet_to_json(sheet);
-      let failed = 0;
-      for (const row of rows) {
-        const pf   = row['PF ENABLE'] == 1   || String(row['PF ENABLE']||'').toUpperCase()==='YES';
-        const esic = row['ESIC ENABLE'] == 1 || String(row['ESIC ENABLE']||'').toUpperCase()==='YES';
-        const salary = parseFloat(row['SALARY (Gross Pay)']) || 0;
-        const basic  = salary * 0.70;
-        const edli   = basic > 15000 ? 15000 : basic;
-        const ee     = pf ? Math.round(basic * 0.12) : null;
-        const eps_v  = pf ? Math.round(edli * 0.0833) : null;
-        const er     = pf ? (edli*0.0833>1250 ? Math.round(basic*0.0367) : Math.round(basic*0.0367+basic*0.0833-eps_v)) : null;
-        const ip     = esic ? Math.ceil(salary*0.0075) : null;
-        const employer = esic ? Math.round(salary*0.0325) : null;
-        const labour   = pf ? 20 : null;
-        const sad    = salary-(ee||0)-(ip||0)-(labour||0);
-        const payload = {
-          status:row['STATUS']||'ACTIVE', type:row['TYPE']||'',
-          employee_id:String(row['EMPLOYEE ID']), employee_name:row['EMPLOYEE NAME']||'',
-          alias_name:row['ALIAS NAME']||null, account_number:row['ACCOUNT NUMBER']||'',
-          gender:row['GENDER']||'', designation:row['DESIGNATION']||'', mop:row['MOP']||'',
-          gross_pay:salary, pf_enable:pf, esic_enable:esic,
-          basic:pf?basic.toFixed(2):null, epf:pf?basic.toFixed(2):null,
-          eps:pf?basic.toFixed(2):null, edli:pf?edli.toFixed(2):null,
-          ee, eps_value:eps_v, er, total_ip_contribution:ip,
-          total_employer_contribution:employer, labour_act:labour,
-          allowance:parseFloat(row['ALLOWANCE'])||null, salary_after_deduction:sad.toFixed(2)
-        };
-        const res = await fetch('/payroll/api/employees', {
-          method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)
-        });
-        const result = await res.json();
-        if (!result.success) { console.error('Failed:', row['EMPLOYEE ID'], result.error); failed++; }
-      }
-      showToast(failed===0 ? 'Import complete — ' + rows.length + ' records' : 'Import done with ' + failed + ' error(s)',
-                failed===0 ? 'success' : 'warning');
-      loadEmployees();
-    };
-    reader.readAsArrayBuffer(file);
   }
 
   loadEmployees();

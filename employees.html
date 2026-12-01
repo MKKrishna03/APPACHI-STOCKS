@@ -277,7 +277,7 @@
       <div class="topbar-right">
         <input class="search-box" type="text" id="searchInput" placeholder="Search name or ID…" />
         <span class="badge" id="countBadge">— staff</span>
-        <button id="addEmpBtn" onclick="openAddEmp()" class="owner-only" style="display:none;padding:8px 16px;background:var(--accent);color:#0d1117;border:none;border-radius:8px;font-family:'Inter',sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap">+ Add</button>
+        <a id="addEmpBtn" href="/staff.html" class="owner-only" title="Add, edit, status and access are managed in Staff Master" style="display:none;padding:8px 16px;background:var(--accent);color:#0d1117;border:none;border-radius:8px;font-family:'Inter',sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;text-decoration:none">Manage staff</a>
         <button class="theme-btn" id="themeToggle" onclick="toggleTheme()" title="Toggle theme" aria-label="Toggle theme">&#9728;</button>
       </div>
     </header>
@@ -306,83 +306,6 @@
 </div>
 
 <!-- ════════════════════════════════════════════════════════════════════
-     ADD EMPLOYEE MODAL
-════════════════════════════════════════════════════════════════════ -->
-<div class="add-emp-overlay" id="addEmpOverlay">
-  <div class="add-emp-modal">
-    <div class="add-emp-head">
-      <div class="add-emp-title">Add Employee</div>
-      <button class="add-emp-close" onclick="closeAddEmp()">✕</button>
-    </div>
-
-    <!-- Form -->
-    <div id="addEmpForm">
-      <div class="add-emp-body">
-        <div>
-          <div class="field-label">Employee ID *</div>
-          <input class="field-input" id="aeEmpId" type="number" min="1" placeholder="e.g. 101" autocomplete="off" style="font-family:'JetBrains Mono',monospace;letter-spacing:1px" />
-        </div>
-        <div>
-          <div class="field-label">Full Name *</div>
-          <input class="field-input" id="aeFullName" type="text" placeholder="e.g. PRIYA DEVI" autocomplete="off" />
-        </div>
-        <div>
-          <div class="field-label">Display Name / Alias <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></div>
-          <input class="field-input" id="aeAlias" type="text" placeholder="Short name shown in grids" autocomplete="off" />
-        </div>
-        <div>
-          <div class="field-label">Gender *</div>
-          <div class="gender-row">
-            <label class="gender-label">
-              <input type="radio" name="aeGender" value="FEMALE" checked />
-              ♀ Female
-            </label>
-            <label class="gender-label">
-              <input type="radio" name="aeGender" value="MALE" />
-              ♂ Male
-            </label>
-          </div>
-        </div>
-        <div>
-          <div class="field-label">City Category *</div>
-          <div class="gender-row">
-            <label class="gender-label">
-              <input type="radio" name="aeCity" value="IN_CITY" checked />
-              🏙 In City
-            </label>
-            <label class="gender-label">
-              <input type="radio" name="aeCity" value="OUT_OF_CITY" />
-              🚗 Out of City
-            </label>
-          </div>
-        </div>
-        <div>
-          <div class="field-label">Designation <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></div>
-          <input class="field-input" id="aeDesig" type="text" placeholder="e.g. SALES, COMPUTER" autocomplete="off" />
-        </div>
-      </div>
-      <div class="add-emp-foot">
-        <div class="add-emp-err" id="addEmpErr"></div>
-        <button class="btn-primary" id="addEmpSubmit" onclick="submitAddEmp()">Create Employee</button>
-      </div>
-    </div>
-
-    <!-- Success screen -->
-    <div class="add-emp-success" id="addEmpSuccess">
-      <div class="success-icon">✅</div>
-      <div class="success-name" id="aeSuccessName"></div>
-      <div class="emp-id-line">Employee ID: <span class="emp-id-val" id="aeSuccessId"></span></div>
-      <div class="invite-box">
-        <div class="invite-label">Signup Invite Code</div>
-        <div class="invite-code" id="aeSuccessCode"></div>
-        <div class="invite-hint">Share this code with the employee to complete their account setup.</div>
-      </div>
-      <button class="btn-primary" onclick="closeAddEmp()" style="margin-top:4px">Done</button>
-    </div>
-  </div>
-</div>
-
-<!-- ════════════════════════════════════════════════════════════════════
      READ-ONLY STOCK ASSIGNMENT MODAL
 ════════════════════════════════════════════════════════════════════ -->
 <div class="modal-overlay" id="modalOverlay">
@@ -394,8 +317,7 @@
         <div class="modal-full"  id="mFull"></div>
         <div class="modal-tags"  id="mTags"></div>
       </div>
-      <button class="disable-btn" id="mDisableBtn" onclick="toggleEmployeeActive()">Disable</button>
-      <button class="remove-btn" id="mRemoveBtn" onclick="removeEmployee()">Remove</button>
+      <a class="disable-btn" id="mEditBtn" href="/staff.html" style="display:none;text-decoration:none">Edit in Staff Master</a>
       <button class="modal-close" onclick="closeModal()">✕</button>
     </div>
     <div class="modal-body" id="mBody">
@@ -550,26 +472,11 @@ async function openModal(empId) {
   tags.innerHTML = '';
   if (emp.gender)      tags.innerHTML += `<span class="mtag gender">${emp.gender.charAt(0) + emp.gender.slice(1).toLowerCase()}</span>`;
   const cityCat = emp.city_category || 'IN_CITY';
-  if (isOwnerUser) {
-    tags.innerHTML += `
-      <div class="city-select" id="mCitySelect">
-        <button class="city-opt${cityCat === 'IN_CITY' ? ' active' : ''}" onclick="setCityCategory('IN_CITY')">In City</button>
-        <button class="city-opt${cityCat === 'OUT_OF_CITY' ? ' active' : ''}" onclick="setCityCategory('OUT_OF_CITY')">Out of City</button>
-      </div>`;
-  } else {
-    tags.innerHTML += `<span class="mtag gender">${cityCat === 'OUT_OF_CITY' ? 'Out of City' : 'In City'}</span>`;
-  }
-  const removeBtn = document.getElementById('mRemoveBtn');
-  if (removeBtn) removeBtn.style.display = isOwnerUser ? 'block' : 'none';
-
-  const disableBtn = document.getElementById('mDisableBtn');
-  if (disableBtn) {
-    const isSelf = String(window._authUser?.id) === String(emp.id);
-    disableBtn.style.display = (isOwnerUser && !isSelf) ? 'block' : 'none';
-    const isDisabled = emp.is_active === 0;
-    disableBtn.textContent = isDisabled ? 'Enable' : 'Disable';
-    disableBtn.classList.toggle('is-disabled', isDisabled);
-  }
+  tags.innerHTML += `<span class="mtag gender">${cityCat === 'OUT_OF_CITY' ? 'Out of City' : 'In City'}</span>`;
+  if (emp.is_active === 0) tags.innerHTML += `<span class="mtag gender" style="color:#ff5d5d">Not working</span>`;
+  // Details, status and access are edited only in Staff Master
+  const editBtn = document.getElementById('mEditBtn');
+  if (editBtn) { editBtn.href = '/staff.html?id=' + encodeURIComponent(emp.id); editBtn.style.display = isOwnerUser ? 'block' : 'none'; }
 
   // Reset and show overlay
   showUnassigned = false;
@@ -763,93 +670,6 @@ async function unassignStockFromEmp(stockId, stockLabel, btn) {
 }
 
 /* ════════════════════════════════════════════════════════════════════
-   REMOVE EMPLOYEE
-════════════════════════════════════════════════════════════════════ */
-async function removeEmployee() {
-  if (!currentEmpId) return;
-  const emp = allEmployees.find(e => String(e.id) === String(currentEmpId));
-  if (!emp) return;
-  const alias = emp.alias_name || emp.name;
-  if (!(await confirmModal(`Remove "${alias}" permanently?\n\nThis will delete the employee and all their stock assignments.`, { confirmText: 'Remove' }))) return;
-
-  const btn = document.getElementById('mRemoveBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Removing…'; }
-
-  try {
-    const r = await fetch(`/api/employees/${currentEmpId}`, { method: 'DELETE' });
-    const d = await r.json();
-    if (!r.ok) { toast(d.error || 'Failed to remove employee', 'error'); return; }
-    closeModal();
-    allEmployees = allEmployees.filter(e => String(e.id) !== String(currentEmpId));
-    render();
-  } catch { toast('Network error. Please try again.', 'error'); }
-  finally { if (btn) { btn.disabled = false; btn.textContent = 'Remove'; } }
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   SET CITY CATEGORY (In City / Out of City)
-════════════════════════════════════════════════════════════════════ */
-async function setCityCategory(value) {
-  if (!currentEmpId) return;
-  const emp = allEmployees.find(e => String(e.id) === String(currentEmpId));
-  if (!emp || (emp.city_category || 'IN_CITY') === value) return;
-
-  const wrap = document.getElementById('mCitySelect');
-  if (wrap) wrap.querySelectorAll('button').forEach(b => b.disabled = true);
-
-  try {
-    const r = await fetch(`/api/employees/${currentEmpId}/city-category`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ city_category: value }),
-    });
-    const d = await r.json();
-    if (!r.ok) { toast(d.error || 'Failed to update city category', 'error'); return; }
-
-    emp.city_category = d.city_category;
-    if (wrap) {
-      wrap.querySelectorAll('button').forEach(b => b.classList.remove('active'));
-      wrap.children[value === 'IN_CITY' ? 0 : 1].classList.add('active');
-    }
-    render();
-  } catch { toast('Network error. Please try again.', 'error'); }
-  finally { if (wrap) wrap.querySelectorAll('button').forEach(b => b.disabled = false); }
-}
-
-/* ════════════════════════════════════════════════════════════════════
-   TEMPORARILY DISABLE / ENABLE EMPLOYEE
-════════════════════════════════════════════════════════════════════ */
-async function toggleEmployeeActive() {
-  if (!currentEmpId) return;
-  const emp = allEmployees.find(e => String(e.id) === String(currentEmpId));
-  if (!emp) return;
-  const alias = emp.alias_name || emp.name;
-  const willDisable = emp.is_active !== 0;
-  if (willDisable && !(await confirmModal(`Temporarily disable "${alias}"?\n\nThey won't be able to log in or be auto-assigned any stocks until re-enabled.`, { confirmText: 'Disable' }))) return;
-
-  const btn = document.getElementById('mDisableBtn');
-  if (btn) { btn.disabled = true; btn.textContent = willDisable ? 'Disabling…' : 'Enabling…'; }
-
-  try {
-    const r = await fetch(`/api/employees/${currentEmpId}/toggle-active`, { method: 'POST' });
-    const d = await r.json();
-    if (!r.ok) { toast(d.error || 'Failed to update employee', 'error'); return; }
-
-    emp.is_active = d.is_active ? 1 : 0;
-    if (btn) {
-      btn.textContent = emp.is_active === 0 ? 'Enable' : 'Disable';
-      btn.classList.toggle('is-disabled', emp.is_active === 0);
-    }
-    if (d.reassigned && d.reassigned.length) {
-      const lines = d.reassigned.map(x => `${x.date} — ${x.stock}: ${x.to ? `reassigned to ${x.to}` : 'removed (no replacement found)'}`);
-      infoModal(`${alias} was already assigned to ${d.reassigned.length} slot${d.reassigned.length > 1 ? 's' : ''} today/upcoming — cleared:\n\n${lines.join('\n')}`, { title: 'Reassignments cleared' });
-    }
-    render();
-  } catch { toast('Network error. Please try again.', 'error'); }
-  finally { if (btn) btn.disabled = false; }
-}
-
-/* ════════════════════════════════════════════════════════════════════
    MODAL — close
 ════════════════════════════════════════════════════════════════════ */
 function closeModal() {
@@ -886,74 +706,6 @@ document.querySelectorAll('.tab[data-city-filter]').forEach(btn => {
   });
 });
 document.getElementById('searchInput').addEventListener('input', render);
-
-/* ════════════════════════════════════════════════════════════════════
-   ADD EMPLOYEE MODAL
-════════════════════════════════════════════════════════════════════ */
-function openAddEmp() {
-  document.getElementById('aeEmpId').value     = '';
-  document.getElementById('aeFullName').value  = '';
-  document.getElementById('aeAlias').value     = '';
-  document.getElementById('aeDesig').value     = '';
-  document.querySelector('input[name=aeGender][value=FEMALE]').checked = true;
-  document.querySelector('input[name=aeCity][value=IN_CITY]').checked = true;
-  document.getElementById('addEmpErr').style.display = 'none';
-  document.getElementById('addEmpSubmit').disabled = false;
-  document.getElementById('addEmpSubmit').textContent = 'Create Employee';
-  document.getElementById('addEmpForm').style.display = 'block';
-  document.getElementById('addEmpSuccess').style.display = 'none';
-  document.getElementById('addEmpOverlay').classList.add('open');
-  setTimeout(() => document.getElementById('aeEmpId').focus(), 80);
-}
-
-function closeAddEmp() {
-  document.getElementById('addEmpOverlay').classList.remove('open');
-}
-
-async function submitAddEmp() {
-  const empId       = parseInt(document.getElementById('aeEmpId').value) || null;
-  const name        = document.getElementById('aeFullName').value.trim().toUpperCase();
-  const alias_name  = document.getElementById('aeAlias').value.trim().toUpperCase() || null;
-  const gender      = document.querySelector('input[name=aeGender]:checked')?.value || 'FEMALE';
-  const city_category = document.querySelector('input[name=aeCity]:checked')?.value || 'IN_CITY';
-  const designation = document.getElementById('aeDesig').value.trim().toUpperCase() || null;
-  const errEl = document.getElementById('addEmpErr');
-  const btn   = document.getElementById('addEmpSubmit');
-
-  errEl.style.display = 'none';
-  if (!empId || empId < 1) { errEl.textContent = 'Employee ID is required.'; errEl.style.display = 'block'; return; }
-  if (!name) { errEl.textContent = 'Full name is required.'; errEl.style.display = 'block'; return; }
-
-  btn.disabled = true; btn.textContent = 'Creating…';
-  try {
-    const res = await fetch('/api/employees', {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ id: empId, name, alias_name, gender, designation, city_category }),
-    });
-    const d = await res.json();
-    if (!res.ok) { errEl.textContent = d.error || 'Failed to create employee.'; errEl.style.display = 'block'; btn.disabled = false; btn.textContent = 'Create Employee'; return; }
-
-    // Add to local state and re-sort
-    allEmployees.push({ id: d.id, name: d.name, alias_name: d.alias_name, gender: d.gender, designation: d.designation, city_category: d.city_category, last_login: null, is_active: 1 });
-    allEmployees.sort((a, b) => (a.alias_name || a.name).localeCompare(b.alias_name || b.name));
-    render();
-
-    // Show success screen
-    document.getElementById('aeSuccessName').textContent = d.alias_name || d.name;
-    document.getElementById('aeSuccessId').textContent   = d.id;
-    document.getElementById('aeSuccessCode').textContent = d.invite_code;
-    document.getElementById('addEmpForm').style.display    = 'none';
-    document.getElementById('addEmpSuccess').style.display = 'flex';
-  } catch (e) {
-    errEl.textContent = 'Network error. Please try again.'; errEl.style.display = 'block';
-    btn.disabled = false; btn.textContent = 'Create Employee';
-  }
-}
-
-document.getElementById('addEmpOverlay').addEventListener('click', e => {
-  if (e.target === document.getElementById('addEmpOverlay')) closeAddEmp();
-});
 
 /* ════════════════════════════════════════════════════════════════════
    INIT

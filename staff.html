@@ -50,8 +50,52 @@
   .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
   .card { display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--ok); cursor: pointer; text-align: left; color: inherit; font: inherit; width: 100%; transition: transform .12s, border-color .12s; }
   .card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 60%, var(--border)); }
-  .card.left { border-left-color: var(--no); opacity: .75; }
-  .card.pending { border-left-color: var(--warn); }
+  .card.c-hold { border-left-color: var(--warn); }
+  .card.c-left { border-left-color: var(--no); opacity: .72; }
+  .card.bad { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 55%, transparent); }
+  .seg em { font-style: normal; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; background: color-mix(in srgb, var(--text-dim) 18%, transparent); }
+  .seg button.on em { background: rgba(0,0,0,.18); }
+  .seg button.attn em { background: color-mix(in srgb, var(--warn) 25%, transparent); color: var(--warn); }
+  .seg button.attn.on em { color: #1a1405; background: rgba(0,0,0,.18); }
+  .chip.st-working { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+  .chip.st-hold { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+  .chip.st-left { background: color-mix(in srgb, var(--no) 16%, transparent); color: var(--no); }
+
+  /* Status picker */
+  .st-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .st-pick button { text-align: left; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg); color: var(--text); cursor: pointer; font: inherit; }
+  .st-pick button b { display: block; font-size: 15px; }
+  .st-pick button span { display: block; font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+  .st-pick button.st-working.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .st-pick button.st-hold.on { border-color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+  .st-pick button.st-left.on { border-color: var(--no); background: color-mix(in srgb, var(--no) 12%, transparent); }
+  .st-pick button.on b { color: var(--text); }
+  .f select { width: 100%; height: 40px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 14px; }
+  .sys { margin-top: 14px; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; }
+  .sys-r { display: flex; align-items: center; gap: 10px; padding: 11px 14px; font-size: 13px; background: var(--bg); }
+  .sys-r + .sys-r { border-top: 1px solid var(--border); }
+  .sys-r b { width: 92px; flex-shrink: 0; }
+  .sys-r span:not(.dot) { flex: 1; color: var(--text-dim); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; background: var(--text-dim); }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--no); } .dot.warn { background: var(--warn); }
+  .sync { font: 700 12px 'Inter', sans-serif; padding: 4px 10px; border-radius: 999px; }
+  .sync.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
+  .sync.warn { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .sync.bad { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+
+  /* Sign-in + access */
+  .signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); font-size: 13px; }
+  .si-t { flex: 1; min-width: 160px; font-weight: 600; }
+  .si-code { font-size: 12px; color: var(--text-dim); }
+  .si-code b { margin-left: 6px; font: 800 18px 'Inter', sans-serif; letter-spacing: .12em; color: var(--accent); }
+  .acc-pg-t { font-weight: 700; font-size: 13px; }
+  .acc-pg-s { font-weight: 500; font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+  .acc-acts { display: flex; gap: 8px; margin-top: 12px; }
+  .acc-acts .btn { height: 32px; font-size: 12px; }
+  .sec.danger { border-color: color-mix(in srgb, var(--no) 35%, var(--border)); }
+  .sec.danger h3 { color: var(--no); }
+  .danger-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .danger-row p { flex: 1; min-width: 220px; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
   .ph { width: 56px; height: 56px; border-radius: 12px; flex-shrink: 0; object-fit: cover; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); display: grid; place-items: center; color: var(--accent); font: 800 20px 'Fraunces', serif; overflow: hidden; }
   .ph img { width: 100%; height: 100%; object-fit: cover; }
   .c-main { flex: 1; min-width: 0; }
@@ -111,8 +155,8 @@
   .calc .take b { color: var(--ok); font-size: 24px; }
   .pay-off { font-size: 13px; color: var(--text-dim); }
 
-  .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-  .acc-pg { position: relative; display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 10px; cursor: pointer; user-select: none; font-weight: 700; font-size: 13px;
+  .acc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+  .acc-pg { position: relative; display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px; border-radius: 10px; cursor: pointer; user-select: none; font-weight: 700; font-size: 13px;
     border: 1px solid color-mix(in srgb, var(--no) 45%, transparent); background: color-mix(in srgb, var(--no) 9%, transparent); }
   .acc-pg.on { border-color: color-mix(in srgb, var(--ok) 60%, transparent); background: color-mix(in srgb, var(--ok) 13%, transparent); }
   .acc-pg input { position: absolute; opacity: 0; pointer-events: none; }
@@ -145,7 +189,7 @@
 <div id="app">
   <header class="topbar">
     <a class="back" href="/home.html"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Back to Home</a>
-    <div class="title">Staff Master<small>One place for every staff member — Stocks and Payroll stay in step</small></div>
+    <div class="title">Staff Master<small>The one place to add, edit, change status and give access — Stocks and Payroll follow</small></div>
     <button class="btn gold" id="addBtn" type="button"><svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add staff</button>
   </header>
   <div class="wrap">
@@ -153,9 +197,11 @@
     <div class="bar">
       <input class="search" id="q" type="search" placeholder="Search name, ID, phone, designation…" autocomplete="off">
       <div class="seg" id="seg">
-        <button type="button" data-f="active" class="on">Working</button>
-        <button type="button" data-f="left">Left</button>
-        <button type="button" data-f="all">All</button>
+        <button type="button" data-f="WORKING" class="on">Working <em></em></button>
+        <button type="button" data-f="HOLD">On hold <em></em></button>
+        <button type="button" data-f="LEFT">Left <em></em></button>
+        <button type="button" data-f="ATTN" class="attn">Needs attention <em></em></button>
+        <button type="button" data-f="ALL">All <em></em></button>
       </div>
       <div class="count" id="count"></div>
     </div>
@@ -168,14 +214,36 @@
   'use strict';
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const PAGE_LABEL = { stocks: 'Stocks', stock_entry: 'Stock Entry', reorder: 'Reorder', restock: 'Restock', sales: 'Sales', billing: 'Billing', purchase: 'Purchase', purchase_pro: 'Purchase Pro', payroll: 'Payroll' };
+  const PAGE_INFO = {
+    stocks: ['Stocks', 'Dashboard, their stocks, Mark Done, swaps'],
+    stock_entry: ['Stock Entry', 'Nightly Mark-Done review and submit'],
+    reorder: ['Reorder', 'Availability Checking and Stock Check'],
+    restock: ['Restock', 'Restocking and target setup'],
+    sales: ['Sales', 'Activity, quotations and reports'],
+    sales_me: ['Sales mobile', 'Only their own sales'],
+    billing: ['Billing', 'Quotations, products and scrap'],
+    purchase: ['Purchase', 'Old Purchase tile'],
+    purchase_pro: ['Purchase Pro', 'Bills, payments, supplier ledger'],
+    payroll: ['Payroll', 'Salary, attendance and advances'],
+    payroll_me: ['Payroll mobile', 'Only their own salary'],
+    incentive: ['Monthly Incentive', 'Incentive, daily report, penalties'],
+  };
+  const pgLabel = k => (PAGE_INFO[k] || [k])[0];
+  const STATUS = { WORKING: 'Working', HOLD: 'On hold', LEFT: 'Left' };
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmtMonth = m => { const x = String(m || '').match(/^(\d{4})-(\d{2})/); return x ? MON[+x[2] - 1] + ' ' + x[1] : '—'; };
+  const fmtDate = d => { const x = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return x ? `${+x[3]} ${MON[+x[2] - 1]} ${x[1]}` : ''; };
+  const pad = n => String(n).padStart(2, '0');
+  const localDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const nextMonth = m => { let [y, mo] = m.split('-').map(Number); mo++; if (mo > 12) { mo = 1; y++; } return `${y}-${pad(mo)}`; };
   const rupee = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-  let staff = [], payroll = null, PAGES = Object.keys(PAGE_LABEL), filter = 'active';
+  const up = s => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  let rows = [], payroll = null, PAGES = Object.keys(PAGE_INFO), filter = 'WORKING';
 
   function toast(msg, bad) {
     document.querySelectorAll('.toast').forEach(t => t.remove());
     const el = document.createElement('div'); el.className = 'toast' + (bad ? ' bad' : ''); el.textContent = msg;
-    document.body.appendChild(el); setTimeout(() => el.remove(), 3000);
+    document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
   }
   async function api(url, method = 'GET', body) {
     const r = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
@@ -186,8 +254,7 @@
   const initials = n => String(n || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   const photoUrl = e => e.files?.photo ? `/api/staff/${e.id}/file/photo?v=${encodeURIComponent(e.files.photo.uploaded_at || '')}` : '';
   const phHtml = e => photoUrl(e) ? `<div class="ph"><img src="${photoUrl(e)}" alt=""></div>` : `<div class="ph">${esc(initials(e.alias_name || e.name))}</div>`;
-  const isLeft = e => !e.active || !!e.leaving_date;
-  const payOf = e => payroll ? payroll.get(String(e.id)) : null;
+  const payActive = p => (p?.status || '').trim() === 'ACTIVE';
 
   // ── PF / ESIC — same formula as Payroll's own Add Employee page ──
   function calcPay(gross, pf, esic) {
@@ -207,40 +274,72 @@
     return o;
   }
 
+  // ── One row per person: Stocks staff + anyone only in Payroll ──
+  function build(stocks, payList) {
+    payroll = Array.isArray(payList) ? new Map(payList.map(x => [String(x.employee_id), x])) : null;
+    const ids = new Set(stocks.map(e => String(e.id)));
+    const out = stocks.filter(e => !e.owner).map(e => ({ ...e, src: 'stocks', pay: payroll ? payroll.get(String(e.id)) || null : null }));
+    if (payroll) for (const p of payroll.values()) {
+      if (ids.has(String(p.employee_id))) continue;
+      out.push({
+        id: Number(p.employee_id), src: 'payroll', pay: p, name: p.employee_name || '', alias_name: p.alias_name || '',
+        gender: p.gender || '', designation: p.designation || '', joining_date: p.joining_date ? String(p.joining_date).slice(0, 10) : '',
+        leaving_date: p.leaving_date ? String(p.leaving_date).slice(0, 10) : '', active: payActive(p), registered: false, pages: [], files: {},
+      });
+    }
+    for (const r of out) { r.status = statusOf(r); r.issues = issuesOf(r); }
+    return out.sort((a, b) => a.id - b.id);
+  }
+  function statusOf(r) {
+    if (r.src === 'payroll') return payActive(r.pay) ? 'WORKING' : 'LEFT';
+    if (r.leaving_date) return 'LEFT';
+    if (!r.active) return r.pay && !payActive(r.pay) ? 'LEFT' : 'HOLD';
+    return 'WORKING';
+  }
+  function issuesOf(r) {
+    const out = [], p = r.pay;
+    if (r.src === 'payroll') { if (r.status === 'WORKING' && (p.type || '').trim() !== 'OTHERS') out.push('Not in the Stocks app'); return out; }
+    if (!payroll || !p) return out;
+    if (r.status !== 'LEFT' && !payActive(p)) out.push('Inactive in Payroll');
+    if (r.status === 'LEFT' && payActive(p)) out.push('Still active in Payroll');
+    if (up(p.employee_name) !== up(r.name)) out.push('Full name differs in Payroll');
+    if (p.alias_name && up(p.alias_name) !== up(r.alias_name || r.name)) out.push('Short name differs in Payroll');
+    return out;
+  }
+  const waiting = r => r.src === 'stocks' && r.status === 'WORKING' && r.registered && !r.pages.length;
+  const attention = r => r.issues.length > 0 || waiting(r);
+
   async function load() {
     const [s, p] = await Promise.all([
       api('/api/staff'),
       fetch('/payroll/api/employees', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null),
     ]);
-    staff = s;
-    payroll = Array.isArray(p) ? new Map(p.map(x => [String(x.employee_id), x])) : null;
+    if (Array.isArray(s.pages)) PAGES = s.pages;
+    rows = build(s.staff || [], p);
     $('payWarn').hidden = !!payroll;
     render();
   }
 
   function render() {
+    const cnt = { WORKING: 0, HOLD: 0, LEFT: 0, ATTN: 0, ALL: rows.length };
+    rows.forEach(r => { cnt[r.status]++; if (attention(r)) cnt.ATTN++; });
+    $('seg').querySelectorAll('button').forEach(b => { const n = b.querySelector('em'); if (n) n.textContent = cnt[b.dataset.f]; b.classList.toggle('on', b.dataset.f === filter); });
     const q = $('q').value.trim().toLowerCase();
-    const list = staff
-      .filter(e => !e.owner)
-      .filter(e => filter === 'all' || (filter === 'left' ? isLeft(e) : !isLeft(e)))
-      .filter(e => !q || [e.name, e.alias_name, e.designation, e.phone, String(e.id)].some(v => String(v || '').toLowerCase().includes(q)))
-      .sort((a, b) => a.id - b.id);
+    const list = rows
+      .filter(r => filter === 'ALL' || (filter === 'ATTN' ? attention(r) : r.status === filter))
+      .filter(r => !q || [r.name, r.alias_name, r.designation, r.phone, String(r.id)].some(v => String(v || '').toLowerCase().includes(q)));
     $('count').innerHTML = `<b>${list.length}</b> shown`;
-    if (!list.length) { $('list').innerHTML = '<div class="empty">No staff here.</div>'; return; }
-    $('list').innerHTML = list.map(e => {
-      const p = payOf(e);
-      const chips = [];
-      if (isLeft(e)) chips.push(`<span class="chip no">Left${e.leaving_date ? ' ' + esc(e.leaving_date) : ''}</span>`);
-      else if (!e.registered) chips.push('<span class="chip warn">Not signed up</span>');
-      else if (!e.pages.length) chips.push('<span class="chip warn">Waiting for access</span>');
-      chips.push(`<span class="chip">${e.city_category === 'OUT_OF_CITY' ? 'Out city' : 'In city'}</span>`);
-      if (payroll) chips.push(p ? `<span class="chip gold">Payroll ${rupee(p.gross_pay)}</span>` : '<span class="chip no">Not on payroll</span>');
-      if (e.pages.length) chips.push(`<span class="chip ok">${e.pages.length} page${e.pages.length > 1 ? 's' : ''}</span>`);
-      if (!e.files.aadhaar) chips.push('<span class="chip">No Aadhaar</span>');
-      const cls = isLeft(e) ? 'left' : (!e.registered || !e.pages.length) ? 'pending' : '';
-      return `<button type="button" class="card ${cls}" data-id="${e.id}">${phHtml(e)}
-        <div class="c-main"><div class="c-name">${esc(e.alias_name || e.name)}</div>
-        <div class="c-meta">ID ${e.id}${e.designation ? ' · ' + esc(e.designation) : ''}${e.phone ? ' · ' + esc(e.phone) : ''}</div>
+    if (!list.length) { $('list').innerHTML = `<div class="empty">${filter === 'ATTN' ? 'Everything is in sync.' : 'No staff here.'}</div>`; return; }
+    $('list').innerHTML = list.map(r => {
+      const p = r.pay, chips = [];
+      chips.push(`<span class="chip st-${r.status.toLowerCase()}">${STATUS[r.status]}${r.status === 'LEFT' && r.leaving_date ? ' · ' + esc(fmtDate(r.leaving_date)) : ''}</span>`);
+      if (r.src === 'payroll') chips.push('<span class="chip">Payroll only</span>');
+      else if (r.status === 'WORKING') chips.push(!r.registered ? '<span class="chip warn">Not signed up</span>' : !r.pages.length ? '<span class="chip warn">Waiting for access</span>' : `<span class="chip ok">${r.pages.length} page${r.pages.length > 1 ? 's' : ''}</span>`);
+      if (payroll && r.status !== 'LEFT') chips.push(p ? `<span class="chip gold">${rupee(p.gross_pay)}</span>` : '<span class="chip">Not on payroll</span>');
+      r.issues.forEach(i => chips.push(`<span class="chip no">⚠ ${esc(i)}</span>`));
+      return `<button type="button" class="card c-${r.status.toLowerCase()}${r.issues.length ? ' bad' : ''}" data-id="${r.id}">${phHtml(r)}
+        <div class="c-main"><div class="c-name">${esc(r.alias_name || r.name)}</div>
+        <div class="c-meta">ID ${r.id}${r.designation ? ' · ' + esc(r.designation) : ''}${r.phone ? ' · ' + esc(r.phone) : ''}</div>
         <div class="chips">${chips.join('')}</div></div></button>`;
     }).join('');
   }
@@ -258,49 +357,63 @@
 
   function open(e) {
     const isNew = !e;
-    const nextId = Math.max(0, ...staff.map(x => x.id).filter(n => n < 1000)) + 1;
-    e = e || { id: '', name: '', alias_name: '', gender: '', designation: '', city_category: 'IN_CITY', phone: '', address: '', joining_date: new Date().toISOString().slice(0, 10), leaving_date: '', pages: [], files: {}, active: true, registered: false };
-    const p = isNew ? null : payOf(e);
+    const nextId = Math.max(0, ...rows.map(x => x.id).filter(n => n < 1000)) + 1;
+    e = e || { id: '', src: 'stocks', name: '', alias_name: '', gender: '', designation: '', city_category: 'IN_CITY', phone: '', address: '', joining_date: localDate(), leaving_date: '', pages: [], files: {}, active: true, registered: false, status: 'WORKING', issues: [], pay: null };
+    const inStocks = e.src === 'stocks';
+    const p = isNew ? null : e.pay;
     const files = { photo: null, aadhaar: null };           // new uploads waiting to be saved
     const drop = { photo: false, aadhaar: false };          // existing files to remove
-    let pages = new Set(e.pages);
+    const pages = new Set(e.pages);
+    const st = {                                            // the status the owner wants
+      v: e.status,
+      date: e.leaving_date || localDate(),
+      from: (p && !payActive(p) && p.inactive_from) ? String(p.inactive_from).slice(0, 7) : '',
+    };
+    if (!st.from) st.from = nextMonth(st.date.slice(0, 7));
 
     const back = document.createElement('div');
     back.className = 'dr-back';
     back.innerHTML = `<div class="dr" role="dialog" aria-label="Staff details">
       <div class="dr-head">${isNew ? '<div class="ph">+</div>' : phHtml(e)}
-        <div class="dr-title"><b>${isNew ? 'Add staff' : esc(e.alias_name || e.name)}</b><span>${isNew ? 'Fill the details — saved to Stocks and Payroll together' : 'ID ' + e.id + (isLeft(e) ? ' · Left' : '')}</span></div>
+        <div class="dr-title"><b>${isNew ? 'Add staff' : esc(e.alias_name || e.name)}</b><span>${isNew ? 'Saved to Stocks and Payroll together' : 'ID ' + e.id + (e.designation ? ' · ' + esc(e.designation) : '')}</span></div>
+        ${isNew ? '' : `<span class="chip st-${e.status.toLowerCase()}" style="font-size:12px;padding:4px 10px">${STATUS[e.status]}</span>`}
         <button class="x" type="button" data-close aria-label="Close">×</button></div>
       <div class="dr-body">
-        <div class="sec"><div class="sec-h"><h3>Common details</h3><small>Used everywhere</small></div>
+        ${isNew ? '' : `<div class="sec" id="stSec"><div class="sec-h"><h3>Status</h3><span id="syncTag"></span></div><div id="stBody"></div></div>`}
+
+        <div class="sec"><div class="sec-h"><h3>Details</h3><small>Used in Stocks and Payroll</small></div>
           <div class="grid">
             ${field('fId', 'Employee ID', isNew ? nextId : e.id, { req: 1, type: 'number', disabled: !isNew, hint: isNew ? 'Next free ID filled in — change if needed' : '' })}
             ${field('fName', 'Full name', e.name, { req: 1 })}
-            ${field('fAlias', 'Short name', e.alias_name || e.name || '', { req: 1, disabled: !isNew, hint: isNew ? 'Shown on stocks and lists. Use Rename later to change it.' : '<a href="#" id="renameAlias" style="font-weight:700">Rename</a> — changes it in all stock history too' })}
+            ${field('fAlias', 'Short name', e.alias_name || e.name || '', { req: 1, disabled: !isNew && inStocks, hint: isNew ? 'Shown on stocks and lists.' : inStocks ? '<a href="#" id="renameAlias" style="font-weight:700">Rename</a> — also changes it in all stock history' : '' })}
             ${field('fDesig', 'Designation', e.designation || '', { attrs: 'placeholder="e.g. SALES, COMPUTER" list="desigList"' })}
             ${pick('fGender', 'Gender', e.gender || '', [['MALE', 'Male'], ['FEMALE', 'Female']])}
-            ${pick('fCity', 'In / Out city', e.city_category || 'IN_CITY', [['IN_CITY', 'In city'], ['OUT_OF_CITY', 'Out city']])}
-            ${field('fPhone', 'Phone number', e.phone || '', { type: 'tel', attrs: 'inputmode="tel" maxlength="14" placeholder="10-digit mobile"' })}
+            ${inStocks ? pick('fCity', 'In / Out city', e.city_category || 'IN_CITY', [['IN_CITY', 'In city'], ['OUT_OF_CITY', 'Out city']]) : ''}
+            ${inStocks ? field('fPhone', 'Phone number', e.phone || '', { type: 'tel', attrs: 'inputmode="tel" maxlength="14" placeholder="10-digit mobile"' }) : ''}
             ${field('fJoin', 'Joining date', e.joining_date || '', { type: 'date' })}
-            ${field('fAddr', 'Address', e.address || '', { textarea: 1, cls: 'full' })}
-            ${!isNew && e.leaving_date ? field('fLeave', 'Leaving date', e.leaving_date, { type: 'date' }) : ''}
+            ${inStocks ? field('fAddr', 'Address', e.address || '', { textarea: 1, cls: 'full' }) : ''}
           </div>
-          <datalist id="desigList">${[...new Set(staff.map(x => x.designation).filter(Boolean))].map(d => `<option value="${esc(d)}">`).join('')}</datalist>
+          <datalist id="desigList">${[...new Set(rows.map(x => x.designation).filter(Boolean))].map(d => `<option value="${esc(d)}">`).join('')}</datalist>
         </div>
 
-        <div class="sec"><div class="sec-h"><h3>Documents</h3><small>Private — only you can open them</small></div>
+        ${inStocks ? `<div class="sec"><div class="sec-h"><h3>Documents</h3><small>Private — only you can open them</small></div>
           <div class="docs">${['photo', 'aadhaar'].map(k => `<div class="doc" data-doc="${k}"><div class="doc-t">${k === 'photo' ? 'Photo' : 'Aadhaar'}</div><div class="doc-prev"></div><div class="doc-btns"></div>
             <input type="file" hidden accept="${k === 'photo' ? 'image/*' : 'image/*,application/pdf'}"></div>`).join('')}</div>
-        </div>
+        </div>` : ''}
 
         <div class="sec" id="paySec"><div class="sec-h"><h3>Payroll</h3><small>${payroll ? (p ? 'On payroll' : 'Not on payroll yet') : 'Payroll not reachable'}</small></div><div id="payBody"></div></div>
 
-        <div class="sec"><div class="sec-h"><h3>Page access</h3><small>Green = can open · red = blocked</small></div>
-          <div class="acc-grid" id="accGrid"></div></div>
+        ${inStocks ? `<div class="sec"><div class="sec-h"><h3>App sign-in &amp; page access</h3><small>Green = can open · red = blocked</small></div>
+          <div class="signin" id="signIn"></div>
+          <div class="acc-grid" id="accGrid"></div>
+          <div class="acc-acts"><button type="button" class="btn" data-acc="all">Give all</button><button type="button" class="btn" data-acc="none">Remove all</button></div></div>` : ''}
+
+        ${isNew ? '' : `<div class="sec danger"><div class="sec-h"><h3>Delete</h3></div>
+          <div class="danger-row"><p>Removes ${esc(e.alias_name || e.name)} from ${[inStocks && 'Stocks', p && 'Payroll'].filter(Boolean).join(' and ')} for good, with their Payroll attendance, advances and salary history. Use <b>Left</b> instead for anyone who worked here.</p>
+          <button type="button" class="btn red" data-del>Delete permanently</button></div></div>`}
       </div>
       <div class="dr-foot">
         <span class="err" id="dErr"></span>
-        ${isNew ? '' : (isLeft(e) ? '<button type="button" class="btn green" data-rejoin>Rejoin</button>' : '<button type="button" class="btn red" data-leave>Mark as left</button>')}
         <button type="button" class="btn" data-close>Cancel</button>
         <button type="button" class="btn gold" data-save>${isNew ? 'Add staff' : 'Save changes'}</button>
       </div></div>`;
@@ -313,10 +426,50 @@
       const b = ev.target.closest('button'); if (!b) return;
       pk.dataset.v = b.dataset.v; pk.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
     });
+    const err = msg => { D('#dErr').textContent = msg || ''; };
 
-    // Documents
+    // ── Status: one choice drives Stocks login + Payroll status ──
+    function drawStatus() {
+      if (isNew) return;
+      const body = D('#stBody');
+      const opts = inStocks ? ['WORKING', 'HOLD', 'LEFT'] : ['WORKING', 'LEFT'];
+      const desc = { WORKING: 'Comes to work', HOLD: 'Not coming for now — still on payroll', LEFT: 'Has left the company' };
+      const thisM = st.date.slice(0, 7), nextM = nextMonth(thisM);
+      let stocksLine, payLine;
+      if (!inStocks) stocksLine = ['off', 'Not in the Stocks app', `<button type="button" class="btn" data-addstocks style="height:30px;font-size:12px">Add to Stocks app</button>`];
+      else if (st.v === 'WORKING') stocksLine = ['on', e.registered ? 'Can sign in and gets stocks' : 'Can sign up and gets stocks', ''];
+      else stocksLine = ['off', 'Signed out, can\'t sign in · their stocks from today are given to others', ''];
+      if (!payroll) payLine = ['off', 'Payroll not reachable', ''];
+      else if (!p) payLine = ['off', 'Not on payroll', ''];
+      else if (st.v === 'LEFT') payLine = ['warn', st.from === nextM ? `${fmtMonth(thisM)} paid as usual · inactive from ${fmtMonth(st.from)}` : `Inactive from ${fmtMonth(st.from)} — no attendance from then`, ''];
+      else payLine = ['on', st.v === 'HOLD' ? 'Active — mark their days as leave' : 'Active', ''];
+      body.innerHTML = `<div class="st-pick">${opts.map(k => `<button type="button" data-st="${k}" class="st-${k.toLowerCase()}${st.v === k ? ' on' : ''}"><b>${STATUS[k]}</b><span>${desc[k]}</span></button>`).join('')}</div>
+        ${st.v === 'LEFT' ? `<div class="grid" style="margin-top:14px">
+          <div class="f"><label for="stDate">Last working day</label><input id="stDate" type="date" value="${esc(st.date)}"></div>
+          ${p ? `<div class="f"><label for="stFrom">Payroll inactive from</label><select id="stFrom">
+            <option value="${nextM}"${st.from === nextM ? ' selected' : ''}>${fmtMonth(nextM)} — pay ${fmtMonth(thisM)} as usual</option>
+            <option value="${thisM}"${st.from === thisM ? ' selected' : ''}>${fmtMonth(thisM)} — stop now</option>
+            ${[thisM, nextM].includes(st.from) ? '' : `<option value="${st.from}" selected>${fmtMonth(st.from)} — as it is now</option>`}</select></div>` : ''}
+        </div>` : ''}
+        <div class="sys">
+          <div class="sys-r"><span class="dot ${stocksLine[0]}"></span><b>Stocks app</b><span>${stocksLine[1]}</span>${stocksLine[2]}</div>
+          <div class="sys-r"><span class="dot ${payLine[0]}"></span><b>Payroll</b><span>${payLine[1]}</span></div>
+        </div>`;
+      const changed = st.v !== e.status || (st.v === 'LEFT' && (st.date !== (e.leaving_date || '') || (p && (payActive(p) || String(p.inactive_from || '').slice(0, 7) !== st.from))));
+      D('#syncTag').innerHTML = changed ? '<span class="sync warn">Changes on Save</span>'
+        : e.issues.length ? `<span class="sync bad" title="${esc(e.issues.join(' · '))}">⚠ ${esc(e.issues[0])}${e.issues.length > 1 ? ' +' + (e.issues.length - 1) : ''} — Save fixes it</span>`
+        : '<span class="sync ok">✓ Stocks and Payroll match</span>';
+      body.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { st.v = b.dataset.st; drawStatus(); });
+      const sd = D('#stDate'); if (sd) sd.onchange = () => { if (!sd.value) return; const stopNow = st.from === st.date.slice(0, 7); st.date = sd.value; st.from = stopNow ? st.date.slice(0, 7) : nextMonth(st.date.slice(0, 7)); drawStatus(); };
+      const sf = D('#stFrom'); if (sf) sf.onchange = () => { st.from = sf.value; drawStatus(); };
+      const as = D('[data-addstocks]'); if (as) as.onclick = addToStocks;
+    }
+    drawStatus();
+
+    // ── Documents ──
     function drawDoc(k) {
-      const box = D(`[data-doc="${k}"]`), prev = box.querySelector('.doc-prev'), btns = box.querySelector('.doc-btns');
+      const box = D(`[data-doc="${k}"]`); if (!box) return;
+      const prev = box.querySelector('.doc-prev'), btns = box.querySelector('.doc-btns');
       const pending = files[k], has = !drop[k] && e.files?.[k];
       if (pending) prev.innerHTML = pending.mime === 'application/pdf' ? '<span class="pdf">PDF</span>' : `<img src="data:${pending.mime};base64,${pending.data}" alt="">`;
       else if (has) prev.innerHTML = e.files[k].mime === 'application/pdf' ? '<span class="pdf">PDF</span>' : `<img src="/api/staff/${e.id}/file/${k}?v=${encodeURIComponent(e.files[k].uploaded_at || '')}" alt="">`;
@@ -332,12 +485,12 @@
       inp.onchange = async () => {
         const f = inp.files[0]; inp.value = ''; if (!f) return;
         try { files[k] = await readFile(f, k); drop[k] = false; drawDoc(k); }
-        catch (err) { toast(err.message, true); }
+        catch (ex) { toast(ex.message, true); }
       };
     }
     drawDoc('photo'); drawDoc('aadhaar');
 
-    // Payroll
+    // ── Payroll ──
     function drawPay() {
       const body = D('#payBody');
       if (!payroll) { body.innerHTML = '<div class="pay-off">Payroll couldn’t be reached, so pay details can’t be changed right now.</div>'; return; }
@@ -358,7 +511,7 @@
           <label class="toggle"><input type="checkbox" id="pPf" ${cur.pf ? 'checked' : ''}> PF</label>
           <label class="toggle"><input type="checkbox" id="pEsic" ${cur.esic ? 'checked' : ''}> ESIC</label>
         </div><div class="calc" id="pCalc"></div>` : (p
-          ? '<div class="pay-off" style="color:var(--no);font-weight:600">They will be removed from Payroll when you press Save. Their Payroll attendance, advances and salary history are deleted too. Use this for people who should never be paid through Payroll, like an owner or admin.</div>'
+          ? '<div class="pay-off" style="color:var(--no);font-weight:600">They will be removed from Payroll when you press Save, with their Payroll attendance, advances and salary history. Use this only for people never paid through Payroll (owner, admin). For someone leaving, set Status to Left instead.</div>'
           : '<div class="pay-off">Tick to add them to Payroll with the same ID and name.</div>'));
       if (on) {
         D('#pType').value = cur.type || 'STAFF'; D('#pMop').value = cur.mop || '';
@@ -378,29 +531,47 @@
     }
     drawPay();
 
-    // Access
-    function drawAcc() {
-      D('#accGrid').innerHTML = PAGES.map(k => `<label class="acc-pg${pages.has(k) ? ' on' : ''}"><input type="checkbox" data-k="${k}" ${pages.has(k) ? 'checked' : ''}><span class="acc-box">${pages.has(k) ? '✓' : '✕'}</span>${esc(PAGE_LABEL[k] || k)}</label>`).join('');
-    }
-    D('#accGrid').addEventListener('change', ev => { const cb = ev.target.closest('input[data-k]'); if (!cb) return; cb.checked ? pages.add(cb.dataset.k) : pages.delete(cb.dataset.k); drawAcc(); });
-    drawAcc();
-
-    const err = msg => { D('#dErr').textContent = msg || ''; };
-    function common() {
-      return {
-        id: Number(D('#fId').value), name: D('#fName').value.trim(), alias_name: D('#fAlias').value.trim(),
-        designation: D('#fDesig').value.trim().toUpperCase(), gender: D('#fGender').dataset.v, city_category: D('#fCity').dataset.v,
-        phone: D('#fPhone').value.trim(), address: D('#fAddr').value.trim(), joining_date: D('#fJoin').value || null,
-        leaving_date: D('#fLeave') ? (D('#fLeave').value || null) : (e.leaving_date || null),
+    // ── Sign-in + page access ──
+    function drawSignIn() {
+      const box = D('#signIn'); if (!box) return;
+      if (isNew) { box.innerHTML = '<span class="si-t">Their sign-up code shows here after you add them.</span>'; return; }
+      const last = e.last_login ? ' · last seen ' + esc(fmtDate(String(e.last_login).slice(0, 10))) : '';
+      box.innerHTML = `<span class="dot ${e.registered ? 'on' : 'warn'}"></span><span class="si-t">${e.registered ? 'Signed up in the app' + last : 'Not signed up yet'}</span>
+        ${e.invite_code ? `<span class="si-code" title="Give this with ID ${e.id}">${e.registered ? 'Reset code' : 'Sign-up code'} <b>${esc(e.invite_code)}</b></span>` : ''}
+        <button type="button" class="btn" data-code style="height:30px;font-size:12px">${e.invite_code ? 'New code' : e.registered ? 'Make reset code' : 'Make sign-up code'}</button>`;
+      box.querySelector('[data-code]').onclick = async (ev) => {
+        if (e.invite_code && !confirm(`Make a new code for ${e.alias_name || e.name}? The old code ${e.invite_code} stops working.`)) return;
+        ev.target.disabled = true;
+        try { const d = await api('/api/admin/invite/' + e.id, 'POST'); e.invite_code = d.code; toast(`Code for ${e.alias_name || e.name}: ${d.code}`); }
+        catch (ex) { toast(ex.message, true); }
+        drawSignIn();
       };
     }
-    function payPayload(c, status) {
+    function drawAcc() {
+      const g = D('#accGrid'); if (!g) return;
+      g.innerHTML = PAGES.map(k => `<label class="acc-pg${pages.has(k) ? ' on' : ''}"><input type="checkbox" data-k="${k}" ${pages.has(k) ? 'checked' : ''}><span class="acc-box">${pages.has(k) ? '✓' : '✕'}</span><span><div class="acc-pg-t">${esc(pgLabel(k))}</div><div class="acc-pg-s">${esc((PAGE_INFO[k] || [])[1] || '')}</div></span></label>`).join('');
+    }
+    if (inStocks) {
+      D('#accGrid').addEventListener('change', ev => { const cb = ev.target.closest('input[data-k]'); if (!cb) return; cb.checked ? pages.add(cb.dataset.k) : pages.delete(cb.dataset.k); drawAcc(); });
+      back.querySelectorAll('[data-acc]').forEach(b => b.onclick = () => { pages.clear(); if (b.dataset.acc === 'all') PAGES.forEach(k => pages.add(k)); drawAcc(); });
+      drawSignIn(); drawAcc();
+    }
+
+    function common() {
+      return {
+        id: Number(D('#fId').value), name: D('#fName').value.trim(), alias_name: up(D('#fAlias').value),
+        designation: D('#fDesig').value.trim().toUpperCase(), gender: D('#fGender').dataset.v, city_category: D('#fCity')?.dataset.v || 'IN_CITY',
+        phone: (D('#fPhone')?.value || '').trim(), address: (D('#fAddr')?.value || '').trim(), joining_date: D('#fJoin').value || null,
+        leaving_date: !isNew && st.v === 'LEFT' ? st.date : null,
+      };
+    }
+    function payPayload(c) {
       if (!payroll || !D('#pOn')?.checked) return null;
       const gross = Number(D('#pGross').value);
       const pf = D('#pPf').checked, esic = D('#pEsic').checked;
       return {
         ...(p || {}), ...calcPay(gross, pf, esic),
-        status: status || (p?.status || 'ACTIVE').trim(), type: D('#pType').value, employee_id: c.id,
+        status: (p?.status || 'ACTIVE').trim(), type: D('#pType').value, employee_id: c.id,
         employee_name: c.name.toUpperCase(), alias_name: c.alias_name || null, gender: c.gender, designation: c.designation || null,
         mop: D('#pMop').value, account_number: ['BANK', 'CUB'].includes(D('#pMop').value) ? D('#pAcc').value.trim() : '',
         gross_pay: gross, allowance: D('#pAllow').value === '' ? null : Number(D('#pAllow').value),
@@ -409,19 +580,21 @@
     }
     function check(c) {
       if (!Number.isInteger(c.id) || c.id < 1) return 'Enter a valid Employee ID.';
-      if (isNew && staff.some(x => x.id === c.id)) return `ID ${c.id} is already used.`;
+      if (isNew && rows.some(x => x.id === c.id)) return `ID ${c.id} is already used.`;
       if (!c.name) return 'Enter the full name.';
-      if (isNew && !c.alias_name) return 'Enter a short name.';
-      if (isNew && staff.some(x => (x.alias_name || x.name || '').toLowerCase() === c.alias_name.toLowerCase())) return `Short name "${c.alias_name}" is already used.`;
+      if (!c.alias_name) return 'Enter a short name.';
+      if ((isNew || !inStocks) && rows.some(x => x.id !== c.id && up(x.alias_name || x.name) === c.alias_name)) return `Short name "${c.alias_name}" is already used.`;
       if (!c.gender) return 'Pick Male or Female.';
       if (c.phone && !/^\+?\d{10,13}$/.test(c.phone.replace(/[\s-]/g, ''))) return 'Phone number should be 10 digits.';
+      if (!isNew && st.v === 'LEFT' && !st.date) return 'Pick the last working day.';
+      if (!inStocks && !D('#pOn')?.checked) return 'This person is only in Payroll — use Delete to remove them.';
       if (payroll && D('#pOn')?.checked) {
         if (!D('#pMop').value) return 'Pick a payment mode for Payroll.';
         if (!(Number(D('#pGross').value) > 0)) return 'Enter the gross pay for Payroll.';
       }
       return '';
     }
-    async function saveAll(statusOverride) {
+    async function saveAll() {
       const c = common();
       const bad = check(c); if (bad) { err(bad); return false; }
       err('');
@@ -432,97 +605,100 @@
           await api('/api/employees', 'POST', { id: c.id, name: c.name, alias_name: c.alias_name, gender: c.gender, designation: c.designation, city_category: c.city_category });
           done.push('Stocks');
         }
-        await api('/api/staff/' + c.id, 'PUT', { ...c, phone: c.phone.replace(/[\s-]/g, '') });
-        for (const k of ['photo', 'aadhaar']) {
-          if (files[k]) await api(`/api/staff/${c.id}/file/${k}`, 'PUT', files[k]);
-          else if (drop[k]) await api(`/api/staff/${c.id}/file/${k}`, 'DELETE');
+        if (inStocks) {
+          await api('/api/staff/' + c.id, 'PUT', { ...c, phone: c.phone.replace(/[\s-]/g, '') });
+          for (const k of ['photo', 'aadhaar']) {
+            if (files[k]) await api(`/api/staff/${c.id}/file/${k}`, 'PUT', files[k]);
+            else if (drop[k]) await api(`/api/staff/${c.id}/file/${k}`, 'DELETE');
+          }
         }
         // Unticked "On payroll" for someone already there → take them off Payroll
+        let payNow = p;
         if (payroll && p && D('#pOn') && !D('#pOn').checked) {
           if (!confirm(`Remove ${c.alias_name || c.name} from Payroll?\n\nThis also deletes their Payroll attendance, advances and salary history. It can't be undone.`)) throw new Error('Not removed from Payroll — tick "On payroll" again or confirm.');
           await api('/payroll/api/employees/' + encodeURIComponent(p.employee_id), 'DELETE');
-          done.push('Payroll removed');
+          done.push('Payroll removed'); payNow = null;
         }
-        const pp = payPayload(c, statusOverride);
+        const pp = payPayload(c);
         if (pp) {
           await api(p ? '/payroll/api/employees/' + encodeURIComponent(p.employee_id) : '/payroll/api/employees', p ? 'PUT' : 'POST', pp);
-          done.push('Payroll');
+          done.push('Payroll'); payNow = payNow || pp;
         }
-        const want = PAGES.filter(k => pages.has(k));
-        if (isNew ? want.length : want.join() !== e.pages.join()) await api('/api/access/' + c.id, 'PUT', { pages: want });
+        // Status → both systems
+        if (!isNew) {
+          if (inStocks && (st.v !== e.status || (st.v === 'LEFT' && st.date !== (e.leaving_date || '')) || (st.v !== 'WORKING') === !!e.active || (st.v !== 'LEFT' && e.leaving_date)))
+            await api(`/api/staff/${c.id}/status`, 'PUT', { status: st.v, leaving_date: st.v === 'LEFT' ? st.date : null });
+          if (payNow) {
+            const want = st.v === 'LEFT' ? { status: 'INACTIVE', month: st.from } : { status: 'ACTIVE', month: localDate().slice(0, 7) };
+            const has = (payNow.status || 'ACTIVE').trim();
+            if (has !== want.status || (want.status === 'INACTIVE' && String(payNow.inactive_from || '').slice(0, 7) !== want.month))
+              await api('/payroll/api/employees/status/' + encodeURIComponent(c.id), 'PUT', want);
+          }
+        }
+        if (inStocks) {
+          const want = PAGES.filter(k => pages.has(k));
+          const had = PAGES.filter(k => e.pages.includes(k));
+          if (isNew ? want.length : want.join() !== had.join()) await api('/api/access/' + c.id, 'PUT', { pages: want });
+        }
         return c;
       } catch (ex) {
         err((done.length ? 'Saved to ' + done.join(' + ') + ', but then: ' : '') + ex.message);
         return false;
       } finally { btns.forEach(b => b.disabled = false); }
     }
+    async function reopen(id) { await load(); const ne = rows.find(x => x.id === id); if (ne) open(ne); }
+
+    // Payroll-only person → give them a Stocks record too (same ID and name)
+    async function addToStocks() {
+      const c = common();
+      const bad = check(c); if (bad) { err(bad); return; }
+      if (!confirm(`Add ${c.alias_name} (ID ${c.id}) to the Stocks app?\n\nThey can then sign up, get stocks and page access.${st.v === 'LEFT' ? ' They stay marked as Left.' : ''}`)) return;
+      try {
+        await api('/api/employees', 'POST', { id: c.id, name: c.name, alias_name: c.alias_name, gender: c.gender, designation: c.designation, city_category: 'IN_CITY' });
+        await api('/api/staff/' + c.id, 'PUT', { ...c, phone: '', address: '' });
+        if (st.v === 'LEFT') await api(`/api/staff/${c.id}/status`, 'PUT', { status: 'LEFT', leaving_date: st.date });
+        close(); toast(`${c.alias_name} added to the Stocks app`); await reopen(c.id);
+      } catch (ex) { err(ex.message); }
+    }
+
     // Rename the short name everywhere (Stocks history + Payroll) — saved straight away
     const rnBtn = D('#renameAlias');
     if (rnBtn) rnBtn.onclick = async (ev) => {
       ev.preventDefault();
       const from = e.alias_name || e.name;
-      const to = (prompt(`New short name for ${from}:`, from) || '').trim().replace(/\s+/g, ' ').toUpperCase();
+      const to = up(prompt(`New short name for ${from}:`, from) || '');
       if (!to || to === from) return;
       if (!confirm(`Rename "${from}" to "${to}"?\n\nAll their stock history, assignments, leaves and swaps move to the new name. Saved straight away.`)) return;
       try {
         const r = await api('/api/staff/' + e.id + '/alias', 'PUT', { alias: to });
         if (p) await api('/payroll/api/employees/' + encodeURIComponent(p.employee_id) + '/alias', 'PUT', { alias_name: to });
         close(); toast(`Renamed ${r.from} → ${r.to} · ${r.rows} records updated`);
-        await load();
-        const ne = staff.find(x => x.id === e.id); if (ne) open(ne);
+        await reopen(e.id);
       } catch (ex) { err('Rename failed: ' + ex.message); }
     };
+
+    const delBtn = D('[data-del]');
+    if (delBtn) delBtn.onclick = async () => {
+      const nm = up(e.alias_name || e.name);
+      const typed = prompt(`Delete ${nm} for good?\n\nThis can't be undone. Type ${nm} to confirm.`);
+      if (typed == null) return;
+      if (up(typed) !== nm) { err('Name didn’t match — nothing deleted.'); return; }
+      try {
+        if (inStocks) await api('/api/employees/' + e.id, 'DELETE');
+        if (p) await api('/payroll/api/employees/' + encodeURIComponent(p.employee_id), 'DELETE');
+        close(); toast(`${nm} deleted`); await load();
+      } catch (ex) { err('Delete failed: ' + ex.message); }
+    };
+
     D('[data-save]').onclick = async () => {
       const c = await saveAll(); if (!c) return;
-      close(); toast(isNew ? `${c.alias_name} added — their app sign-up code is in Staff access on Home` : 'Saved');
-      await load();
-      if (isNew) { const ne = staff.find(x => x.id === c.id); if (ne) open(ne); }
-    };
-    const leaveBtn = D('[data-leave]');
-    if (leaveBtn) leaveBtn.onclick = () => confirmLeave(e, async (date) => {
-      const c0 = common();
-      const prevLeave = D('#fLeave');
-      // Save edits first, with the leaving date set
-      if (!prevLeave) { const f = document.createElement('input'); f.id = 'fLeave'; f.type = 'hidden'; f.value = date; D('#fJoin').after(f); } else prevLeave.value = date;
-      const c = await saveAll(); if (!c) return false;
-      try {
-        if (e.active) await api(`/api/employees/${e.id}/toggle-active`, 'POST');
-        if (payroll && p) await api('/payroll/api/employees/status/' + encodeURIComponent(p.employee_id), 'PUT', { status: 'INACTIVE', month: date.slice(0, 7) });
-      } catch (ex) { toast(ex.message, true); }
-      close(); toast(`${c0.alias_name || e.alias_name} marked as left on ${date}`); await load();
-      return true;
-    });
-    const rejoinBtn = D('[data-rejoin]');
-    if (rejoinBtn) rejoinBtn.onclick = async () => {
-      if (!confirm(`Rejoin ${e.alias_name || e.name}? They can sign in again and come back on Payroll from this month.`)) return;
-      const lv = D('#fLeave'); if (lv) lv.value = '';
-      const c = await saveAll(); if (!c) return;
-      try {
-        if (!e.active) await api(`/api/employees/${e.id}/toggle-active`, 'POST');
-        if (payroll && p) await api('/payroll/api/employees/status/' + encodeURIComponent(p.employee_id), 'PUT', { status: 'ACTIVE', month: new Date().toISOString().slice(0, 7) });
-      } catch (ex) { toast(ex.message, true); }
-      close(); toast(`${e.alias_name || e.name} is back`); await load();
+      close();
+      toast(isNew ? `${c.alias_name} added — their sign-up code is under App sign-in` : st.v !== e.status ? `${c.alias_name} is now ${STATUS[st.v]}` : 'Saved');
+      if (isNew) await reopen(c.id); else await load();
     };
   }
 
-  function confirmLeave(e, onOk) {
-    const back = document.createElement('div'); back.className = 'md-back';
-    const today = new Date().toISOString().slice(0, 10);
-    back.innerHTML = `<div class="md"><h3>Mark ${esc(e.alias_name || e.name)} as left</h3>
-      <p>They're signed out and can't sign in. Stocks they're booked on from today are freed up. In Payroll, that month is paid only for days marked present, then they drop off. Their history stays.</p>
-      <div class="f"><label for="lvDate">Last working day</label><input id="lvDate" type="date" value="${today}"></div>
-      <div class="md-btns"><button type="button" class="btn" data-x>Cancel</button><button type="button" class="btn red" data-ok>Mark as left</button></div></div>`;
-    document.body.appendChild(back);
-    back.querySelector('[data-x]').onclick = () => back.remove();
-    back.querySelector('[data-ok]').onclick = async (ev) => {
-      const d = back.querySelector('#lvDate').value; if (!d) return;
-      ev.target.disabled = true;
-      back.remove();
-      await onOk(d);
-    };
-  }
-
-  // Photos shrink to ≤1200px JPEG before upload; Aadhaar PDFs go as they are (max 5 MB)
+  // Photos shrink before upload; Aadhaar PDFs go as they are (max 5 MB)
   function readFile(file, kind) {
     return new Promise((resolve, reject) => {
       const isPdf = file.type === 'application/pdf';
@@ -552,12 +728,12 @@
   }
 
   $('q').addEventListener('input', render);
-  $('seg').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; filter = b.dataset.f; $('seg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); render(); };
-  $('list').onclick = ev => { const c = ev.target.closest('.card'); if (c) open(staff.find(x => x.id === Number(c.dataset.id))); };
+  $('seg').onclick = ev => { const b = ev.target.closest('button'); if (!b) return; filter = b.dataset.f; render(); };
+  $('list').onclick = ev => { const c = ev.target.closest('.card'); if (c) open(rows.find(x => x.id === Number(c.dataset.id))); };
   $('addBtn').onclick = () => open(null);
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { const lb = document.querySelector('.lb, .md-back'); if (lb) lb.remove(); else document.querySelector('.dr-back')?.remove(); } });
 
-  // Owner only, desktop web
+  // Owner only
   (async () => {
     try {
       const r = await fetch('/api/me', { credentials: 'same-origin' });
@@ -567,13 +743,12 @@
     } catch { return location.replace('/login.html'); }
     $('app').classList.add('ready');
     try { await load(); } catch (ex) { toast(ex.message, true); return; }
-    // Opened from Payroll: ?new=1 → Add staff, ?id=N → that person
+    // Opened from another page: ?new=1 → Add staff, ?id=N → that person
     const qs = new URLSearchParams(location.search);
     if (qs.has('new')) open(null);
     else if (qs.get('id')) {
-      const e = staff.find(x => String(x.id) === qs.get('id'));
-      // Payroll-only rows (not in Stocks, e.g. OTHERS) keep Payroll's own edit page
-      if (e) open(e); else return location.replace('/payroll/employee.html?legacy=1&edit=' + encodeURIComponent(qs.get('id')));
+      const e = rows.find(x => String(x.id) === qs.get('id'));
+      if (e) { filter = e.status; render(); open(e); } else toast('No staff with ID ' + qs.get('id'), true);
     }
     if (qs.toString()) history.replaceState(null, '', '/staff.html');
   })();
