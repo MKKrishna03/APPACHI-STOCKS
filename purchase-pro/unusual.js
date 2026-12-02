@@ -93,6 +93,47 @@ function findUnusual({ by, parties, today, computeParty }) {
     for (const x of e.payments) if (x.pay_date > today) add('future', 'p' + x.id, pid, x.pay_date, 'Future date', `Payment ${rs(x.amount)} is dated ${x.pay_date}`, `#/payments/${x.id}`);
     for (const i of e.issues) if (i.issue_date > today) add('future', 'i' + i.id, pid, i.issue_date, 'Future date', `Issue ${i.issue_no} is dated ${i.issue_date}`, '#/issues');
 
+    // 11. GST % impossible for the taxable value → amount typed wrong (e.g. rate per Kg × weight in grams)
+    for (const b of bills) {
+      const g = gstOf(b), t = Number(b.taxable) || 0;
+      if (!(g > 0 && t > 0)) continue;
+      const pct = g / t * 100;
+      if (pct < 0.2 || pct > 30) add('gst_vs_amount', b.id, pid, b.bill_date, 'Amount and GST don\'t fit', `${label(b)}: taxable ${rs(t)} but GST only ${rs(g)} (${pct < 0.01 ? '<0.01' : r2(pct)}%) — amount typed wrong? (rate per Kg × grams gives 1000× too much)`, `#/bill/${b.id}`);
+    }
+
+    // 12–14. Labour bills vs the issue vouchers they close
+    const issById = new Map(e.issues.map(i => [Number(i.id), i]));
+    const ids = (b) => { try { return JSON.parse(b.issue_ids || '[]').map(Number); } catch { return []; } };
+    for (const b of bills.filter(x => x.kind === 'LABOUR' && Number(x.is_mc) !== 1)) {
+      const linked = ids(b).map(id => issById.get(id)).filter(Boolean);
+      const net = Number(b.net_wt) || 0, iw = Number(b.issue_wt) || 0;
+      const w = iw > net ? iw : net;
+      if (!linked.length) {
+        if (net > 0 && e.issues.length) add('labour_no_issue', b.id, pid, b.bill_date, 'Labour bill closes no issue', `${label(b)} (${gm(net)}) is not ticked against any issue voucher — tick the issues it brings back`, `#/bill/${b.id}`);
+        continue;
+      }
+      const sum = linked.reduce((s, i) => s + (Number(i.net_wt) || 0), 0);
+      if (Math.abs(w - sum) > 0.0005) {
+        // which of this worker's issues add up to the bill weight? (only when exactly one set fits)
+        const pool = e.issues.slice().sort((x, y) => (x.issue_date < y.issue_date ? -1 : x.issue_date > y.issue_date ? 1 : x.id - y.id)).filter(i => i.issue_date <= b.bill_date && days(i.issue_date, b.bill_date) <= 120).slice(-18);
+        let fit = null, n = 0;
+        for (let m = 1; m < (1 << pool.length) && n < 2; m++) {
+          let s = 0; for (let k = 0; k < pool.length; k++) if (m & (1 << k)) s += Number(pool[k].net_wt) || 0;
+          if (Math.abs(s - w) < 0.0005) { n++; fit = m; }
+        }
+        const sugg = n === 1 ? ` Matches ${pool.filter((_, k) => fit & (1 << k)).map(i => i.issue_no).join(' + ')}.` : '';
+        const hint = w < sum && !(iw > net) ? ' If the bill prints "Issue Wt … Less: Wastage", enter the Issue wt.' : '';
+        add('labour_wt', b.id, pid, b.bill_date, 'Bill weight ≠ ticked issues', `${label(b)}: ${iw > net ? 'issue wt' : 'net wt'} ${gm(w)} but ticked issues (${linked.map(i => i.issue_no).join(', ')}) = ${gm(sum)} — ${gm(Math.abs(w - sum))} ${w < sum ? 'short' : 'extra'}.${sugg}${hint}`, `#/bill/${b.id}`);
+      }
+      if (iw > net && (iw - net) / iw > 0.3) add('wastage_high', b.id, pid, b.bill_date, 'Wastage looks high', `${label(b)}: wastage ${gm(iw - net)} = ${r2((iw - net) / iw * 100)}% of issue wt ${gm(iw)}`, `#/bill/${b.id}`);
+    }
+
+    // 15. TDS % higher than any TDS rate on these bills (1% / 2% / 0.1%)
+    for (const b of bills) {
+      const t = Number(b.taxable) || 0, d = Number(b.tds) || 0;
+      if (d > 0 && t > 0 && d / t * 100 > 2.5 && d > 10) add('tds_high', b.id, pid, b.bill_date, 'TDS looks too high', `${label(b)}: TDS ${rs(d)} is ${r2(d / t * 100)}% of taxable ${rs(t)}`, `#/bill/${b.id}`);
+    }
+
     // 10. More weight received back than was ever issued
     if (e.issues.length || e.receipts.length) {
       const c = computeParty(e, today);
