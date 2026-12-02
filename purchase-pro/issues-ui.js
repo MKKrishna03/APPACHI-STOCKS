@@ -78,7 +78,7 @@
           <tbody>${rows.length ? rows.map(i => { const s = istat[i.id] || { received: 0, remaining: i.net_wt, status: 'OPEN', days: 0 }; const [lbl, cls] = STATUS[s.status];
             return `<tr data-kind="issue" data-id="${i.id}"><td>${esc(fmtDate(i.issue_date))}</td><td class="mono cell-main"><a class="go plink" href="#/issue/${i.id}">${esc(i.issue_no)}</a></td><td class="cell-main"><a class="go plink" href="#/ledger/${i.party_id}">${esc(i.party_name)}</a></td>
               <td>${esc([i.item_type, i.description].filter(Boolean).join(' · ') || '—')}</td><td class="mono" style="text-align:right">${gm(i.net_wt)}</td>
-              <td class="mono" style="text-align:right">${s.received ? gm(s.received) : '—'}</td><td class="mono cell-main" style="text-align:right">${s.remaining > 0.0005 ? gm(s.remaining) : '—'}</td>
+              <td class="mono" style="text-align:right">${s.received ? `<a class="go plink" data-rcv="${i.id}" title="View receipt">${gm(s.received)}</a>` : '—'}</td><td class="mono cell-main" style="text-align:right">${s.remaining > 0.0005 ? gm(s.remaining) : '—'}</td>
               <td><span class="tag ${cls}">${lbl}</span></td><td class="mono" style="text-align:right;${s.remaining > 0.0005 && s.days > 15 ? 'color:var(--bad);font-weight:700' : ''}">${s.remaining > 0.0005 ? s.days : ''}</td></tr>`; }).join('')
             : `<tr><td colspan="9"><div class="empty"><b>${ui.openOnly ? 'Nothing pending' : 'No issue vouchers'}</b>${ui.openOnly ? 'Every issue has been received back.' : 'Click "+ Issue voucher" to add one.'}</div></td></tr>`}</tbody>`
           + (rows.length ? (() => { const st = (i) => istat[i.id] || { received: 0, remaining: i.net_wt };
@@ -103,12 +103,26 @@
     $('#ivType').onchange = (e) => { ui.vtype = e.target.value; viewIssues(view); };
     $('#openOnly')?.addEventListener('click', (e) => { ui.openOnly = !ui.openOnly; store.set('pp_iv_open', ui.openOnly); e.target.classList.toggle('on', ui.openOnly); draw(); });
     $('#ivTable').onclick = (e) => {
+      const rc = e.target.closest('[data-rcv]');
+      if (rc) { e.preventDefault(); showReceived(istat[rc.dataset.rcv], issues.find(i => i.id === Number(rc.dataset.rcv))); return; }
       const tr = e.target.closest('tr[data-id]'); if (!tr) return;
       if (tr.dataset.kind === 'issue') openIssue(issues.find(i => i.id === Number(tr.dataset.id)), view);
       else openReceipt(receipts.find(r => r.id === Number(tr.dataset.id)), view);
     };
     $('#newIv').onclick = () => openIssue(null, view);
     $('#newRc').onclick = () => { store.set('pp_last_kind', 'LABOUR'); location.hash = '#/bills/new'; };
+  }
+
+  // Received weight → the labour bill / receipt that brought it back (view popup with photo, Edit, Delete)
+  function showReceived(s, iss) {
+    const links = (s?.links || []).filter(l => /^[br]\d+$/.test(l.key));
+    const open = (l) => l.key[0] === 'b' ? PP.viewBill(Number(l.key.slice(1))) : PP.openVoucher('receipt', Number(l.key.slice(1)));
+    if (!links.length) { toast('No receipt found for this issue.', true); return; }
+    if (links.length === 1) { open(links[0]); return; }
+    PP.openDrawer(`<div class="drawer-head"><div class="drawer-title">Received · ${esc(iss?.issue_no || '')}<button class="x-btn" id="rlX">×</button></div></div>
+      <div class="drawer-body">${links.map((l, k) => `<div class="mrow" data-k="${k}" style="cursor:pointer"><span class="mrow-main"><b>${esc(l.to)}</b></span><span class="mrow-res"><b class="mono">${gm(l.amount)}</b></span></div>`).join('')}</div>`);
+    $('#rlX').onclick = () => PP.hideDrawer();
+    document.querySelectorAll('.drawer-body [data-k]').forEach(el => (el.onclick = () => open(links[Number(el.dataset.k)])));
   }
 
   function metaLine(x) {

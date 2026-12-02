@@ -42,6 +42,7 @@ const GST_CHECK = BILL_NO_HINT + ' Also extract the buyer/recipient GSTIN from t
 const SHAPE = `{
   "bill_no": "", "date": "YYYY-MM-DD or empty", "supplier_name": "", "supplier_gstin": "", "buyer_gstin": "",
   "taxable_value": null, "cgst": null, "sgst": null, "igst": null, "round_off": null, "total_value": null, "tds": null, "net_value": null,
+  "issue_wt": null, "wastage_wt": null,
   "items": [{"description":"","hsn":"","huid":"","pcs":null,"gross_wt":null,"less_wt":null,"net_wt":null,"rate":null,"tax_pct":null,"amount":null}]
 }`;
 const ITEM_RULES = `Rules for items (one entry per printed row of the item table, in the same order, nothing invented):
@@ -54,7 +55,8 @@ const ITEM_RULES = `Rules for items (one entry per printed row of the item table
 - pcs: number of pieces from a "Pcs" / "Qty" / "Nos" / "Pass Pcs" / "No. of pieces" column of that row (on hallmarking bills the passed pieces), else null.
 - rate: rate if printed, else null. amount: the rupee amount printed on THAT row (null if that row has none). tax_pct: the FULL GST % (CGST 2.5% + SGST 2.5% = 5; IGST 3% = 3); use the same % on every row of the bill.
 - Read digits carefully: never drop, add or swap digits; keep the decimal point where it is printed. Check: taxable_value = sum of item amounts, total_value = taxable_value + cgst + sgst + igst + round_off.
-- date: the invoice date as YYYY-MM-DD (Indian bills print DD-MM-YYYY or DD/MM/YYYY).`;
+- date: the invoice date as YYYY-MM-DD (Indian bills print DD-MM-YYYY or DD/MM/YYYY).
+- issue_wt / wastage_wt: labour / cooly bills often print under the item "Issue Wt: 22055.00" and "Less: Wastage@20% 4411.00". Put the Issue Wt number in issue_wt and the wastage weight in wastage_wt, exactly as printed (grams). These lines are NOT items. null if not printed.`;
 const VISION_PROMPT = `You are reading a photo of a bill/invoice for an Indian jewellery business. Extract the fields and return ONLY valid JSON (no markdown, no explanation).
 Return this structure:
 ${SHAPE}
@@ -186,7 +188,7 @@ function parseJSON(raw) {
 // Clean what the AI returned: numbers as numbers, HSN codes never in the HUID box.
 function tidyFields(f) {
   const num = (v) => { if (v === null || v === undefined || v === '') return null; const n = Number(String(v).replace(/[₹,\s]/g, '')); return Number.isFinite(n) ? n : null; };
-  for (const k of ['taxable_value', 'cgst', 'sgst', 'igst', 'round_off', 'total_value', 'tds', 'net_value']) if (k in f) f[k] = num(f[k]);
+  for (const k of ['taxable_value', 'cgst', 'sgst', 'igst', 'round_off', 'total_value', 'tds', 'net_value', 'issue_wt', 'wastage_wt']) if (k in f) f[k] = num(f[k]);
   if (f.bill_no) f.bill_no = String(f.bill_no).trim().replace(/^(invoice|inv|bill)\s*(no\.?|number)?\s*[:.-]?\s*/i, '');
   if (Array.isArray(f.items)) {
     f.items = f.items.filter(it => it && typeof it === 'object').map(it => {

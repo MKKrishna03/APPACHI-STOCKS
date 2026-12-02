@@ -141,6 +141,7 @@
     });
     if (!st.items.length) st.items = [{}];
     st.issue_ids = bill ? (bill.issue_ids || []).slice() : (st.issue_ids || []);
+    st.issue_wt = bill ? (val(bill.issue_wt) || '') : (st.issue_wt || '');
     let photoIdx = 0, ivAcct = null;
     PP.setDirty(false);
 
@@ -181,7 +182,12 @@
             <div class="field hidden" id="refWrap" style="margin-bottom:16px"><label>Note is against bill (optional)</label>
               <select class="select" id="refBill"><option value="">— Not linked: reduces the oldest unpaid bill —</option></select></div>
 
-            <div class="field hidden" id="ivWrap" style="margin-bottom:16px"><label>Against issue vouchers (Material Out) — the net wt on the lines closes them</label>
+            <div class="field hidden" id="ivWrap" style="margin-bottom:16px"><label>Against issue vouchers (Material Out) — the Issue wt closes them</label>
+              <div class="iv-wt-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+                <label style="margin:0;font-weight:600">Issue wt on bill (g)</label>
+                <input class="input mono" id="ivIssueWt" type="number" step="0.001" min="0" style="width:150px" placeholder="same as net wt" />
+                <span id="ivWaste" class="dim"></span>
+              </div>
               <div id="ivList" class="mlist"></div><div id="ivScale"></div><div id="ivPrev"></div></div>
 
             <div class="items-wrap">
@@ -435,12 +441,26 @@
       const box = $('#ivPrev'); if (!box) return;
       if (st.kind !== 'LABOUR' || !ivAcct) { box.innerHTML = ''; PP.scale?.($('#ivScale'), 0, 0); return; }
       const open = ivOpen().filter(i => i.open > 0.0005);
-      const wt = n3(st.items.reduce((s, it) => s + val(it.net_wt), 0));
+      // Issue wt (before wastage) closes the issues; empty = the net wt on the lines
+      const net = n3(st.items.reduce((s, it) => s + val(it.net_wt), 0));
+      const iw = n3(val(st.issue_wt));
+      const wt = iw > net ? iw : net;
+      const wEl = $('#ivWaste');
+      if (wEl) wEl.innerHTML = iw && iw < net - 0.0005 ? '<span class="warn-t">Issue wt is less than net wt</span>'
+        : iw > net + 0.0005 && net ? `Wastage <b class="mono">${gm(n3(iw - net))}</b> (${n2((iw - net) / iw * 100)}%) · net ${gm(net)}` : '';
       PP.scale?.($('#ivScale'), open.filter(i => st.issue_ids.includes(i.id)).reduce((s, i) => s + i.open, 0), wt, ['Pending', 'On bill']); // tips until the bill weight matches the ticked issues
-      // Nothing ticked yet and exactly one issue matches the bill's net wt → tick it
+      // Nothing ticked yet: tick the one issue — or the one set of issues — that adds up to the issue wt
       if (wt && !st.issue_ids.length) {
         const exact = open.filter(i => Math.abs(i.open - wt) < 0.0005);
         if (exact.length === 1) { st.issue_ids = [exact[0].id]; return drawIv(); }
+        if (!exact.length && open.length <= 16) {
+          const hits = [];
+          for (let m = 1; m < (1 << open.length) && hits.length < 2; m++) {
+            let s = 0; for (let k = 0; k < open.length; k++) if (m & (1 << k)) s += open[k].open;
+            if (Math.abs(s - wt) < 0.0005) hits.push(m);
+          }
+          if (hits.length === 1) { st.issue_ids = open.filter((_, k) => hits[0] & (1 << k)).map(i => i.id); return drawIv(); }
+        }
       }
       if (!wt) { box.innerHTML = open.length ? '<div class="dim" style="margin-top:6px">Enter the net wt on the bill lines to close the issues.</div>' : ''; return; }
       let left = wt; const lines = [];
@@ -463,6 +483,8 @@
       cb.closest('.mrow').classList.toggle('hit', cb.checked);
       drawIvPrev(); dirty();
     });
+    $('#ivIssueWt').value = st.issue_wt || '';
+    $('#ivIssueWt').addEventListener('input', (e) => { st.issue_wt = e.target.value; drawIvPrev(); dirty(); });
     $('#ivPrev').addEventListener('click', (e) => {
       const b = e.target.closest('[data-ivs]'); if (!b) return;
       const id = Number(b.dataset.ivs);
@@ -701,6 +723,17 @@
         });
         drawItems();
       }
+      // Labour bill "Issue Wt: 22055.00  Less: Wastage@20% 4411.00" → Issue wt box (it closes the issues)
+      const iwt = val(f.issue_wt) || (val(f.wastage_wt) ? n3(st.items.reduce((s, it) => s + val(it.net_wt), 0) + val(f.wastage_wt)) : 0);
+      if (iwt) {
+        const net = st.items.reduce((s, it) => s + val(it.net_wt), 0);
+        // net printed in kg (17.644 Kgs) while Issue Wt is in grams → lines to grams
+        if (net && net * 1000 <= iwt + 0.5 && net * 1000 >= iwt * 0.5) {
+          st.items.forEach(it => { ['gross_wt', 'net_wt'].forEach(k => { if (val(it[k])) it[k] = n3(val(it[k]) * 1000); }); if (val(it.rate)) it.rate = n3(val(it.rate) / 1000); });
+          drawItems();
+        }
+        st.issue_wt = n3(iwt); if ($('#ivIssueWt')) $('#ivIssueWt').value = st.issue_wt;
+      }
       if (f.cgst != null || f.sgst != null || f.igst != null) { st.cgst = val(f.cgst); st.sgst = val(f.sgst); st.igst = val(f.igst); st.gstManual = true; }
       if (f.round_off != null) st.round_off = val(f.round_off);
       if (f.tds != null) st.tds = val(f.tds);
@@ -714,7 +747,7 @@
         firm: S.firm, party_id: st.party_id, kind: st.kind, bill_no: $('#billNo').value, bill_date: $('#billDate').value,
         items: st.items, other_charges: st.other_charges, cgst: st.cgst, sgst: st.sgst, igst: st.igst,
         round_off: st.round_off, tds: st.tds, photos: st.photos, notes: st.notes, verified: $('#verified').checked,
-        ref_bill_id: st.ref_bill_id || null, issue_ids: st.kind === 'LABOUR' ? st.issue_ids : [], ...extra,
+        ref_bill_id: st.ref_bill_id || null, issue_ids: st.kind === 'LABOUR' ? st.issue_ids : [], issue_wt: st.kind === 'LABOUR' ? val(st.issue_wt) : 0, ...extra,
       };
     }
     async function save(andNew) {
@@ -804,6 +837,7 @@
         ${b.items?.length ? `<div class="bv-sec">Items</div><div class="table-wrap"><table class="grid compact"><thead><tr><th>Item</th><th style="text-align:right">Pcs</th><th style="text-align:right">Net wt</th><th style="text-align:right">Rate</th><th style="text-align:right">Amount</th></tr></thead>
           <tbody>${b.items.map(it => `<tr><td>${esc(it.description || '—')}${it.huid ? ` <span class="dim mono">${esc(it.huid)}</span>` : ''}</td><td class="mono" style="text-align:right">${it.pcs || ''}</td><td class="mono" style="text-align:right">${it.net_wt ? gm(it.net_wt) : ''}</td><td class="mono" style="text-align:right">${it.rate ? rs(it.rate) : ''}</td><td class="mono" style="text-align:right">${rs(it.amount)}</td></tr>`).join('')}</tbody></table></div>` : ''}
         <table class="bv-tot">
+          ${val(b.issue_wt) > val(b.net_wt) ? row('Issue weight', gm(b.issue_wt)) + row(`Less wastage (${n2((b.issue_wt - b.net_wt) / b.issue_wt * 100)}%)`, '− ' + gm(n3(b.issue_wt - b.net_wt))) : ''}
           ${b.net_wt ? row('Net weight', gm(b.net_wt)) : ''}
           ${row('Taxable', rs(val(b.taxable)))}
           ${val(b.other_charges) ? row('Other charges', rs(b.other_charges)) : ''}

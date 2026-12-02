@@ -61,7 +61,7 @@ function computeParty(e, today) {
   for (const i of e.issues) wd.push({ key: 'i' + i.id, date: i.issue_date, seq: i.id, amount: i.net_wt });
   for (const r of e.receipts) wc.push({ key: 'r' + r.id, date: r.receipt_date, seq: r.id, amount: r.net_wt, pins: parseIds(r.issue_ids).map(id => 'i' + id) });
   // Labour bill linked to issue vouchers = weight received back (bill net wt)
-  for (const b of e.bills) if (b.kind === 'LABOUR' && b.net_wt > 0 && parseIds(b.issue_ids).length) wc.push({ key: 'b' + b.id, date: b.bill_date, seq: b.id, amount: b.net_wt, pins: parseIds(b.issue_ids).map(id => 'i' + id) });
+  for (const b of e.bills) if (b.kind === 'LABOUR' && b.net_wt > 0 && parseIds(b.issue_ids).length) wc.push({ key: 'b' + b.id, date: b.bill_date, seq: b.id, amount: closeWt(b), pins: parseIds(b.issue_ids).map(id => 'i' + id) });
   const w = allocate(wd, wc, EPS_W);
   const weight = r3(wd.reduce((s, x) => s + x.amount, 0) - wc.reduce((s, x) => s + x.amount, 0));
 
@@ -122,6 +122,9 @@ function metalOf(i) {
   return /SILVER|\bSLV\b|\bSL\b|(^|\s)O?SIV\b|\bOSIV\//.test(s) ? 'SILVER' : 'GOLD';
 }
 
+// Labour bill: the weight that closes issue vouchers = Issue Wt on the bill (net + wastage), else the net wt
+function closeWt(b) { return Number(b.issue_wt) > Number(b.net_wt) ? Number(b.issue_wt) : Number(b.net_wt) || 0; }
+
 // Chronological statement with running balances. Money: + = we owe them.
 function ledgerRows(e, c, from, to) {
   const rows = [];
@@ -132,8 +135,8 @@ function ledgerRows(e, c, from, to) {
     rows.push({
       date: b.bill_date, ord: 1, seq: b.id, type: 'BILL', id: b.id, ref: `${KL[b.kind]} ${b.bill_no}`,
       debit: b.sign > 0 ? b.net : 0, credit: b.sign < 0 ? b.net : 0, w_out: 0,
-      w_in: b.kind === 'LABOUR' && b.net_wt > 0 && parseIds(b.issue_ids).length ? b.net_wt : 0,
-      note: [b.net_wt ? `${r3(b.net_wt)} g` : '', b.tds ? `TDS ₹${r2(b.tds)}` : ''].filter(Boolean).join(' · '),
+      w_in: b.kind === 'LABOUR' && b.net_wt > 0 && parseIds(b.issue_ids).length ? closeWt(b) : 0,
+      note: [b.net_wt ? `${r3(b.net_wt)} g` : '', closeWt(b) > b.net_wt + EPS_W ? `Issue wt ${r3(closeWt(b))} g · wastage ${r3(closeWt(b) - b.net_wt)} g` : '', b.tds ? `TDS ₹${r2(b.tds)}` : ''].filter(Boolean).join(' · '),
       status: b.status, due: b.due,
     });
   }
@@ -176,7 +179,7 @@ function registerAccounts({ api, db, firms, control, late = {} }) {
     const a = partyId ? [firm, partyId] : [firm];
     const q = (sql) => db.execute({ sql, args: a }).then(r => r.rows);
     const [bills, payments, issues, receipts, openings] = await Promise.all([
-      q(`SELECT id, firm, party_id, kind, bill_no, bill_date, ref_bill_id, taxable, other_charges, cgst, sgst, igst, total, tds, net, net_wt, photos, notes, accounted_at, issue_ids, is_mc FROM pp_bills WHERE deleted_at IS NULL AND firm = ?${pw}`),
+      q(`SELECT id, firm, party_id, kind, bill_no, bill_date, ref_bill_id, taxable, other_charges, cgst, sgst, igst, total, tds, net, net_wt, photos, notes, accounted_at, issue_ids, is_mc, issue_wt FROM pp_bills WHERE deleted_at IS NULL AND firm = ?${pw}`),
       q(`SELECT * FROM pp_payments WHERE deleted_at IS NULL AND firm = ?${pw}`),
       q(`SELECT * FROM pp_issues WHERE deleted_at IS NULL AND firm = ?${pw}`),
       q(`SELECT * FROM pp_receipts WHERE deleted_at IS NULL AND firm = ?${pw}`),

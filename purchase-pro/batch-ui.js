@@ -69,10 +69,21 @@
   const usedBy = (issueId, exceptRow) => B.rows.findIndex(x => x !== exceptRow && (x.issue_ids || []).includes(issueId));
   function autoTickIssue(r) {
     if (B.kind !== 'LABOUR' || r.issue_ids.length) return;
-    const wt = netOf(r); if (!wt) return;
-    const hit = openIssues.filter(i => Math.abs(i.remaining - wt) < 0.0005 && usedBy(i.id, r) < 0);
-    if (hit.length === 1) r.issue_ids = [hit[0].id];
+    const wt = closeOf(r); if (!wt) return;
+    const free = openIssues.filter(i => usedBy(i.id, r) < 0);
+    const hit = free.filter(i => Math.abs(i.remaining - wt) < 0.0005);
+    if (hit.length === 1) { r.issue_ids = [hit[0].id]; return; }
+    // the one set of open issues that adds up to the issue wt
+    if (hit.length || free.length > 16) return;
+    const sets = [];
+    for (let m = 1; m < (1 << free.length) && sets.length < 2; m++) {
+      let s = 0; for (let k = 0; k < free.length; k++) if (m & (1 << k)) s += free[k].remaining;
+      if (Math.abs(s - wt) < 0.0005) sets.push(m);
+    }
+    if (sets.length === 1) r.issue_ids = free.filter((_, k) => sets[0] & (1 << k)).map(i => i.id);
   }
+  // weight that closes the issues: Issue wt on the bill (net + wastage), else the net wt
+  const closeOf = (r) => Math.max(n3(val(r.issue_wt)), netOf(r));
 
   // ── flags shown on each row ──
   function flags(r) {
@@ -129,6 +140,8 @@
     if (B.kind === 'LABOUR') {
       const list = openIssues.filter(x => usedBy(x.id, r) < 0 || r.issue_ids.includes(x.id));
       issues = `<div class="b-iv"><b>Issue vouchers this bill closes</b> <span class="dim">(net wt on the lines: ${n3(netOf(r)).toFixed(3)} g)</span>
+        <span style="margin-left:10px">Issue wt <input class="cin" type="number" step="0.001" min="0" data-i="${i}" data-f="issue_wt" data-k="r${r.id}-iwt" value="${esc(r.issue_wt ?? '')}" placeholder="= net" style="width:100px;text-align:right" ${editable ? '' : 'disabled'} /> g</span>
+        ${val(r.issue_wt) > netOf(r) + 0.0005 && netOf(r) ? `<span class="dim">· wastage ${n3(val(r.issue_wt) - netOf(r)).toFixed(3)} g</span>` : ''}
         ${list.length ? list.map(x => `<label class="b-iv-row ${r.issue_ids.includes(x.id) ? 'hit' : ''}"><input type="checkbox" data-iv="${x.id}" data-i="${i}" ${r.issue_ids.includes(x.id) ? 'checked' : ''} ${editable ? '' : 'disabled'} />
           <b class="mono">${esc(x.issue_no)}</b> <span class="dim">${esc(fmtDate(x.issue_date))}</span> <span class="mono">${n3(x.remaining).toFixed(3)} g pending</span></label>`).join('')
           : '<div class="dim">No open issue vouchers for this worker (or all are ticked on other bills here).</div>'}</div>`;
@@ -286,6 +299,7 @@
       r[f] = f === 'bill_no' ? el.value.trim().toUpperCase() : f === 'bill_date' ? el.value : (el.value === '' ? '' : Number(el.value));
       changed(r); // changed after checking → check again
       if (f === 'taxable' || f === 'bill_date') fetchTds(r);
+      if (f === 'issue_wt') autoTickIssue(r);
       save(); draw();
     });
     tb.addEventListener('click', (e) => {
@@ -390,6 +404,11 @@
     const itemSum = n2(list.reduce((s, it) => s + val(it.amount), 0));
     // amount printed only at the bill level → one charges line carries it
     if (!itemSum && r.ai.taxable) list.push({ description: KINDS[B.kind]?.desc || 'CHARGES', amount: r.ai.taxable, tax_pct: list[0]?.tax_pct ?? 3 });
+    // Labour "Issue Wt: 22055 Less: Wastage@20% 4411" → issue wt closes the issues (net printed in kg → lines to grams)
+    const net0 = list.reduce((s, it) => s + val(it.net_wt), 0);
+    const iwt = val(f.issue_wt) || (val(f.wastage_wt) ? net0 + val(f.wastage_wt) : 0);
+    if (iwt && net0 && net0 * 1000 <= iwt + 0.5 && net0 * 1000 >= iwt * 0.5) list.forEach(it => { ['gross_wt', 'net_wt'].forEach(k => { if (val(it[k])) it[k] = n3(val(it[k]) * 1000); }); if (val(it.rate)) it.rate = n3(val(it.rate) / 1000); });
+    r.issue_wt = iwt ? n3(iwt) : '';
     r.items = list;
     r.issue_ids = [];
     const pcs = list.reduce((s, it) => s + (Number(it.pcs) || 0), 0);
@@ -427,7 +446,7 @@
         : [{ description: KINDS[B.kind].desc, pcs: val(r.pcs), amount: val(r.taxable), tax_pct: gstPct }];
       const body = {
         firm: S.firm, party_id: B.party_id, kind: B.kind, bill_no: r.bill_no, bill_date: r.bill_date,
-        items: lines, issue_ids: B.kind === 'LABOUR' ? r.issue_ids : [],
+        items: lines, issue_ids: B.kind === 'LABOUR' ? r.issue_ids : [], issue_wt: B.kind === 'LABOUR' ? val(r.issue_wt) : 0,
         other_charges: 0, cgst: val(r.cgst), sgst: val(r.sgst), igst: val(r.igst), round_off: val(r.round_off),
         tds: val(r.tds), photos: [r.photo], verified: true, notes: 'Entered in a batch',
       };
