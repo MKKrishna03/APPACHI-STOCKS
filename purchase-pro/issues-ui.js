@@ -74,16 +74,17 @@
       const match = (x, no) => !q || [x.party_name, no].some(v => v && String(v).toUpperCase().includes(q));
       if (ui.tab === 'issues') {
         const rows = issues.filter(i => match(i, i.issue_no) && ofType(i) && (!ui.openOnly || (istat[i.id]?.remaining ?? i.net_wt) > 0.0005));
-        $('#ivTable').innerHTML = `<thead><tr><th>Date</th><th>Issue no</th><th>Worker</th><th>Voucher type · item</th><th style="text-align:right">Issued</th><th style="text-align:right">Received</th><th style="text-align:right">Pending</th><th>Status</th><th style="text-align:right">Days</th></tr></thead>
+        $('#ivTable').innerHTML = `<thead><tr><th>Date</th><th>Issue no</th><th>Worker</th><th>Voucher type · item</th><th style="text-align:right">Issued</th><th style="text-align:right">Received</th><th>Receipt no</th><th style="text-align:right">Pending</th><th>Status</th><th style="text-align:right">Days</th></tr></thead>
           <tbody>${rows.length ? rows.map(i => { const s = istat[i.id] || { received: 0, remaining: i.net_wt, status: 'OPEN', days: 0 }; const [lbl, cls] = STATUS[s.status];
             return `<tr data-kind="issue" data-id="${i.id}"><td>${esc(fmtDate(i.issue_date))}</td><td class="mono cell-main"><a class="go plink" href="#/issue/${i.id}">${esc(i.issue_no)}</a></td><td class="cell-main"><a class="go plink" href="#/ledger/${i.party_id}">${esc(i.party_name)}</a></td>
               <td>${esc([i.item_type, i.description].filter(Boolean).join(' · ') || '—')}</td><td class="mono" style="text-align:right">${gm(i.net_wt)}</td>
-              <td class="mono" style="text-align:right">${s.received ? `<a class="go plink" data-rcv="${i.id}" title="View receipt">${gm(s.received)}</a>` : '—'}</td><td class="mono cell-main" style="text-align:right">${s.remaining > 0.0005 ? gm(s.remaining) : '—'}</td>
+              <td class="mono" style="text-align:right">${s.received ? `<a class="go plink" data-rcv="${i.id}" title="View receipt">${gm(s.received)}</a>` : '—'}</td>
+              <td class="mono cell-main">${rcNos(s).map(l => `<a class="go plink" data-rcl="${esc(l.key)}" title="View receipt">${esc(l.no)}</a>`).join(', ') || '—'}</td><td class="mono cell-main" style="text-align:right">${s.remaining > 0.0005 ? gm(s.remaining) : '—'}</td>
               <td><span class="tag ${cls}">${lbl}</span></td><td class="mono" style="text-align:right;${s.remaining > 0.0005 && s.days > 15 ? 'color:var(--bad);font-weight:700' : ''}">${s.remaining > 0.0005 ? s.days : ''}</td></tr>`; }).join('')
-            : `<tr><td colspan="9"><div class="empty"><b>${ui.openOnly ? 'Nothing pending' : 'No issue vouchers'}</b>${ui.openOnly ? 'Every issue has been received back.' : 'Click "+ Issue voucher" to add one.'}</div></td></tr>`}</tbody>`
+            : `<tr><td colspan="10"><div class="empty"><b>${ui.openOnly ? 'Nothing pending' : 'No issue vouchers'}</b>${ui.openOnly ? 'Every issue has been received back.' : 'Click "+ Issue voucher" to add one.'}</div></td></tr>`}</tbody>`
           + (rows.length ? (() => { const st = (i) => istat[i.id] || { received: 0, remaining: i.net_wt };
               const iss = rows.reduce((t, i) => t + val(i.net_wt), 0), rec = rows.reduce((t, i) => t + val(st(i).received), 0), pend = rows.reduce((t, i) => t + Math.max(0, val(st(i).remaining)), 0);
-              return `<tfoot><tr class="foot-row"><td colspan="4">Total · ${rows.length} issue(s)</td><td class="mono" style="text-align:right">${gm(iss)}</td><td class="mono" style="text-align:right">${gm(rec)}</td><td class="mono" style="text-align:right">${gm(pend)}</td><td colspan="2"></td></tr></tfoot>`; })() : '');
+              return `<tfoot><tr class="foot-row"><td colspan="4">Total · ${rows.length} issue(s)</td><td class="mono" style="text-align:right">${gm(iss)}</td><td class="mono" style="text-align:right">${gm(rec)}</td><td></td><td class="mono" style="text-align:right">${gm(pend)}</td><td colspan="2"></td></tr></tfoot>`; })() : '');
       } else {
         const rows = receipts.filter(r => match(r, r.receipt_no));
         $('#ivTable').innerHTML = `<thead><tr><th>Date</th><th>Receipt no</th><th>Worker</th><th style="text-align:right">Received</th><th>Against issues</th><th style="text-align:right">Extra (carried)</th></tr></thead>
@@ -103,6 +104,8 @@
     $('#ivType').onchange = (e) => { ui.vtype = e.target.value; viewIssues(view); };
     $('#openOnly')?.addEventListener('click', (e) => { ui.openOnly = !ui.openOnly; store.set('pp_iv_open', ui.openOnly); e.target.classList.toggle('on', ui.openOnly); draw(); });
     $('#ivTable').onclick = (e) => {
+      const rl = e.target.closest('[data-rcl]');
+      if (rl) { e.preventDefault(); openRc(rl.dataset.rcl); return; }
       const rc = e.target.closest('[data-rcv]');
       if (rc) { e.preventDefault(); showReceived(istat[rc.dataset.rcv], issues.find(i => i.id === Number(rc.dataset.rcv))); return; }
       const tr = e.target.closest('tr[data-id]'); if (!tr) return;
@@ -114,9 +117,12 @@
   }
 
   // Received weight → the labour bill / receipt that brought it back (view popup with photo, Edit, Delete)
+  // Receipt no = the labour bill number (or old receipt no) that brought the issue back
+  const rcNos = (s) => (s?.links || []).filter(l => /^[br]\d+$/.test(l.key)).map(l => ({ key: l.key, no: String(l.to || '').replace(/^(Bill|Receipt)\s+/, '') }));
+  const openRc = (key) => key[0] === 'b' ? PP.viewBill(Number(key.slice(1))) : PP.openVoucher('receipt', Number(key.slice(1)));
   function showReceived(s, iss) {
     const links = (s?.links || []).filter(l => /^[br]\d+$/.test(l.key));
-    const open = (l) => l.key[0] === 'b' ? PP.viewBill(Number(l.key.slice(1))) : PP.openVoucher('receipt', Number(l.key.slice(1)));
+    const open = (l) => openRc(l.key);
     if (!links.length) { toast('No receipt found for this issue.', true); return; }
     if (links.length === 1) { open(links[0]); return; }
     PP.openDrawer(`<div class="drawer-head"><div class="drawer-title">Received · ${esc(iss?.issue_no || '')}<button class="x-btn" id="rlX">×</button></div></div>
