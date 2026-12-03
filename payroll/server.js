@@ -129,6 +129,10 @@ let dbReady = false;
           created_at      TIMESTAMPTZ DEFAULT NOW(),
           UNIQUE(month, incentive_name, employee_id)
         )`);
+      // imported fixed-amount rows can now also carry a days figure
+      await pool.query(`ALTER TABLE additional_incentives ADD COLUMN IF NOT EXISTS is_fixed BOOLEAN DEFAULT FALSE`);
+      // salary the incentive was worked out from (imported sheets can differ from Payroll)
+      await pool.query(`ALTER TABLE additional_incentives ADD COLUMN IF NOT EXISTS base_salary NUMERIC(10,2)`);
 
       // Monthly Incentive (/incentive.html): who is eligible, set by the owner
       await pool.query(`
@@ -1813,14 +1817,16 @@ app.post('/api/additional-incentive/bulk', async (req, res) => {
       await client.query(
         `INSERT INTO additional_incentives
            (month, incentive_name, employee_id, employee_name, alias_name,
-            account_number, mop, days, raw_amount, net_amount, included)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+            account_number, mop, days, raw_amount, net_amount, included, is_fixed, base_salary)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
         [
           month, incentive_name, String(r.employee_id),
           r.employee_name || null, r.alias_name || null,
           r.account_number || null, r.mop || null,
           r.days || 0, r.raw_amount || 0, r.net_amount || 0,
-          r.included !== undefined ? r.included : true
+          r.included !== undefined ? r.included : true,
+          !!r.is_fixed,
+          r.base_salary != null ? r.base_salary : null
         ]
       );
     }

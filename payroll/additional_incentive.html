@@ -28,12 +28,13 @@
     /* column alignment — header and data match */
     #inc_table th:nth-child(1), #inc_table td:nth-child(1) { text-align:center; width:46px; }
     #inc_table th:nth-child(2), #inc_table td:nth-child(2) { text-align:center; width:40px; }
-    #inc_table th:nth-child(4), #inc_table td:nth-child(4) { text-align:center; }
-    #inc_table th:nth-child(5), #inc_table td:nth-child(5) { text-align:right; }
-    #inc_table th:nth-child(6), #inc_table td:nth-child(6) { text-align:center; }
-    #inc_table th:nth-child(7), #inc_table td:nth-child(7) { text-align:right; }
-    #inc_table th:nth-child(8), #inc_table td:nth-child(8) { text-align:center; }
-    #inc_table th:nth-child(9), #inc_table td:nth-child(9) { text-align:center; min-width:110px; }
+    #inc_table th:nth-child(4), #inc_table td:nth-child(4) { text-align:right; }
+    #inc_table th:nth-child(5), #inc_table td:nth-child(5) { text-align:center; }
+    #inc_table th:nth-child(6), #inc_table td:nth-child(6) { text-align:right; }
+    #inc_table th:nth-child(7), #inc_table td:nth-child(7) { text-align:center; }
+    #inc_table th:nth-child(8), #inc_table td:nth-child(8) { text-align:right; }
+    #inc_table th:nth-child(9), #inc_table td:nth-child(9) { text-align:center; }
+    #inc_table th:nth-child(10), #inc_table td:nth-child(10) { text-align:center; min-width:110px; }
 
     .name-col  { font-weight:700; color:var(--c-text) !important; }
     .days-col  { text-align:center !important; }
@@ -82,6 +83,29 @@
     .toolbar      { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; }
     .sig-toggle   { display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--c-text2); user-select:none; }
     .sig-toggle input { width:16px; height:16px; accent-color:#059669; cursor:pointer; }
+
+    .days-fixed-val { font-weight:700; }
+
+    /* ── PRINT COLUMN PICKER ── */
+    .pcol-wrap { position:relative; }
+    .pcol-pop  { display:none; position:absolute; top:calc(100% + 6px); left:0; z-index:50; min-width:170px;
+                 background:var(--c-card, var(--c-bg)); border:1px solid var(--c-border, rgba(0,0,0,.12));
+                 border-radius:10px; padding:8px; box-shadow:0 8px 24px rgba(0,0,0,.18); }
+    .pcol-pop.open { display:block; }
+    .pcol-pop label { display:flex; align-items:center; gap:8px; padding:6px 8px; font-size:13px; cursor:pointer;
+                      border-radius:6px; color:var(--c-text); user-select:none; }
+    .pcol-pop label:hover { background:rgba(16,185,129,.08); }
+    .pcol-pop input { width:15px; height:15px; accent-color:#059669; }
+    @media print {
+      #inc_table.ph-1 thead th:nth-child(1), #inc_table.ph-1 tbody td:nth-child(1),
+      #inc_table.ph-3 thead th:nth-child(3), #inc_table.ph-3 tbody td:nth-child(3),
+      #inc_table.ph-4 thead th:nth-child(4), #inc_table.ph-4 tbody td:nth-child(4),
+      #inc_table.ph-5 thead th:nth-child(5), #inc_table.ph-5 tbody td:nth-child(5),
+      #inc_table.ph-6 thead th:nth-child(6), #inc_table.ph-6 tbody td:nth-child(6),
+      #inc_table.ph-7 thead th:nth-child(7), #inc_table.ph-7 tbody td:nth-child(7),
+      #inc_table.ph-8 thead th:nth-child(8), #inc_table.ph-8 tbody td:nth-child(8),
+      #inc_table.ph-9 thead th:nth-child(9), #inc_table.ph-9 tbody td:nth-child(9) { display:none !important; }
+    }
 
     /* ── BANK SLIP (hidden on screen) ── */
     #bank_slip_wrap { display:none; }
@@ -133,11 +157,13 @@
       .fixed-tag       { background:none !important; border:none !important; color:#000 !important; padding:0 !important; }
 
       #inc_table th:nth-child(1), #inc_table td:nth-child(1) { text-align:center !important; }
-      #inc_table th:nth-child(4), #inc_table td:nth-child(4) { text-align:center !important; }
-      #inc_table th:nth-child(5), #inc_table td:nth-child(5) { text-align:right  !important; }
-      #inc_table th:nth-child(6), #inc_table td:nth-child(6) { text-align:center !important; }
-      #inc_table th:nth-child(7), #inc_table td:nth-child(7) { text-align:right  !important; }
-      #inc_table th:nth-child(8), #inc_table td:nth-child(8) { text-align:center !important; }
+      #inc_table thead th:nth-child(4), #inc_table tbody td:nth-child(4) { text-align:right  !important; }
+      #inc_table thead th:nth-child(5), #inc_table tbody td:nth-child(5) { text-align:center !important; }
+      #inc_table thead th:nth-child(6), #inc_table tbody td:nth-child(6) { text-align:right  !important; }
+      #inc_table thead th:nth-child(7), #inc_table tbody td:nth-child(7) { text-align:center !important; }
+      #inc_table thead th:nth-child(8), #inc_table tbody td:nth-child(8) { text-align:right  !important; }
+      #inc_table thead th:nth-child(9), #inc_table tbody td:nth-child(9) { text-align:center !important; }
+      #inc_foot .foot-amount { text-align:right !important; }
 
       .foot-dot    { display:none; }
       .foot-label  { font-size:9px !important; }
@@ -288,6 +314,12 @@
         <button class="btn btn-ghost btn-sm" onclick="window.print()">
           <i class="fa-solid fa-print"></i> Print
         </button>
+        <div class="pcol-wrap">
+          <button class="btn btn-ghost btn-sm" onclick="togglePrintCols(event)" title="Choose which columns print">
+            <i class="fa-solid fa-table-columns"></i> Print Columns
+          </button>
+          <div class="pcol-pop" id="pcol_pop"></div>
+        </div>
         <button class="btn btn-ghost btn-sm" onclick="printBankSlip()">
           <i class="fa-solid fa-building-columns"></i> Bank Slip
         </button>
@@ -314,10 +346,11 @@
                 <th>S.No</th>
                 <th class="chk-col"></th>
                 <th>Name</th>
+                <th>Net Salary</th>
                 <th>Incentive Days</th>
                 <th>Incentive</th>
                 <th>RND</th>
-                <th>Net Amount</th>
+                <th>Amount</th>
                 <th>MOP</th>
                 <th class="sig-col">Signature</th>
               </tr>
@@ -347,14 +380,22 @@
 
   const isBankMop = r => r.mop === 'CUB' || r.mop === 'BANK';
 
-  // r.fixed = imported flat amount (e.g. Deepavali Bonus) — paid exactly, no days calc or rounding
+  const r2 = v => Math.round(v * 100) / 100;
+  const money = v => Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+
+  // r.fixed = imported flat amount (e.g. Deepavali Bonus); otherwise salary ÷ month days × days.
+  // Bank rounds UP to the next rupee (1403.20 → 1404), cash rounds UP to the next ₹10.
   function calcRow(r) {
     if (!r.checked) return { raw: 0, rnd: 0, net: 0 };
-    if (r.fixed != null) return { raw: r.fixed, rnd: 0, net: r.fixed };
-    const raw = (r.base_salary / incDaysInMonth) * r.days;
-    const net = isBankMop(r) ? Math.round(raw) : Math.ceil(raw / 10) * 10;
-    const rnd = net - Math.round(raw);
-    return { raw: Math.round(raw), rnd, net };
+    const raw = r2(r.fixed != null ? r.fixed : (r.base_salary / incDaysInMonth) * r.days);
+    const net = isBankMop(r) ? Math.ceil(raw) : Math.ceil(raw / 10) * 10;
+    return { raw, rnd: r2(net - raw), net };
+  }
+
+  // salary the incentive is based on: '' for a plain fixed amount with no days
+  function salaryOf(r) {
+    if (r.fixed == null) return r.base_salary;
+    return r.fixedDays ? Math.round(r.fixed / r.fixedDays * incDaysInMonth) : '';
   }
 
   function incentiveLabel() {
@@ -395,10 +436,12 @@
         alias_name:     r.alias_name || null,
         account_number: r.account_number,
         mop:            r.mop,
-        days:           r.fixed != null ? 0 : r.days,
+        days:           r.fixed != null ? (r.fixedDays || 0) : r.days,
         raw_amount:     raw,
         net_amount:     net,
-        included:       r.checked
+        included:       r.checked,
+        is_fixed:       r.fixed != null,
+        base_salary:    r.fixed != null ? null : r.base_salary
       };
     });
 
@@ -445,7 +488,7 @@
     document.getElementById('toolbar').style.display     = 'none';
     document.getElementById('table_card').style.display  = '';
     document.getElementById('inc_body').innerHTML =
-      '<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--c-text3);">' +
+      '<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--c-text3);">' +
       '<i class="fa-solid fa-spinner fa-spin"></i> Loading…</td></tr>';
 
     try {
@@ -484,12 +527,19 @@
               if (d) {
                 r.days    = parseFloat(d.days) || 0;
                 r.checked = !!d.included;
-                // days=0 with an amount means it was an imported fixed-amount batch
+                // keep the salary the batch was declared with (imported sheets can differ from Payroll)
+                if (d.base_salary != null) r.base_salary = parseFloat(d.base_salary) || 0;
+                // imported fixed amount: is_fixed flag, or (older batches) days=0 with an amount
                 const amt = parseFloat(d.raw_amount) || 0;
-                if (r.days === 0 && amt > 0) r.fixed = amt;
+                if (d.is_fixed || (r.days === 0 && amt > 0)) {
+                  r.fixed = amt;
+                  r.fixedDays = r.days || null;
+                  r.days = 1;
+                }
               }
             });
-            // imported batch: show only the people who were in the sheet
+            // show only the people who were in the declared batch
+            empData = empData.filter(r => declMap[String(r.employee_id)]);
             if (empData.some(r => r.fixed != null)) {
               empData = empData.filter(r => r.fixed != null);
               setImportMode(true);
@@ -508,8 +558,9 @@
   }
 
   function rndDisp(rnd) {
-    return rnd > 0 ? '<span style="color:#059669">+' + rnd + '</span>'
-         : rnd < 0 ? '<span style="color:#dc2626">' + rnd + '</span>'
+    const v = rnd.toFixed(Number.isInteger(rnd) ? 0 : 2);
+    return rnd > 0 ? '<span style="color:#059669">+' + v + '</span>'
+         : rnd < 0 ? '<span style="color:#dc2626">' + v + '</span>'
          : '<span style="color:var(--c-text3)">—</span>';
   }
 
@@ -518,7 +569,7 @@
     tbody.innerHTML = '';
 
     if (!empData.length) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--c-text3);">No active staff found for this month.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:40px;color:var(--c-text3);">No active staff found for this month.</td></tr>';
       document.getElementById('inc_foot').innerHTML = '';
       document.getElementById('total_chip').innerHTML = '';
       return;
@@ -540,19 +591,21 @@
       if (!r.checked) tr.classList.add('row-off');
       const isFixed = r.fixed != null;
       const daysCell = isFixed
-        ? '<span class="fixed-tag">FIXED</span>'
+        ? (r.fixedDays ? `<span class="days-fixed-val">${r.fixedDays}</span>` : '<span class="fixed-tag">FIXED</span>')
         : `<input type="number" class="days-input" min="0" step="0.5" value="${r.days}"><span class="days-print-val">${r.days}</span>`;
       const rawCell = isFixed
-        ? `<input type="number" class="amt-input" min="0" step="1" value="${r.fixed}"><span class="amt-print-val">₹${r.fixed.toLocaleString()}</span>`
-        : `₹${raw.toLocaleString()}`;
+        ? `<input type="number" class="amt-input" min="0" step="0.01" value="${r.fixed}"><span class="amt-print-val">₹${money(r.fixed)}</span>`
+        : `₹${money(raw)}`;
+      const sal = salaryOf(r);
       tr.innerHTML = `
         <td class="sno-col">${i + 1}</td>
         <td class="chk-col"><input type="checkbox" class="row-chk" ${r.checked ? 'checked' : ''}></td>
         <td class="name-col">${r.name}</td>
+        <td class="base-col">${sal === '' ? '—' : '₹' + money(sal)}</td>
         <td class="days-col">${daysCell}</td>
         <td class="sal-col ${isFixed ? '' : 'raw-cell'}">${rawCell}</td>
         <td class="rnd-col rnd-cell">${rndDisp(rnd)}</td>
-        <td class="net-col net-cell">₹${net.toLocaleString()}</td>
+        <td class="net-col net-cell">₹${money(net)}</td>
         <td class="mop-col ${mopCls}">${mopLbl}</td>
         <td class="sig-col"></td>
       `;
@@ -567,8 +620,8 @@
 
       if (isFixed) {
         tr.querySelector('.amt-input').addEventListener('input', function () {
-          r.fixed = Math.round(parseFloat(this.value) || 0);
-          tr.querySelector('.amt-print-val').textContent = '₹' + r.fixed.toLocaleString();
+          r.fixed = r2(parseFloat(this.value) || 0);
+          tr.querySelector('.amt-print-val').textContent = '₹' + money(r.fixed);
           refreshRowCells(tr, r);
           updateFooterTotals();
           hideDeclaredBadge();
@@ -592,9 +645,11 @@
   function refreshRowCells(tr, r) {
     const { raw, rnd, net } = calcRow(r);
     const rawCell = tr.querySelector('.raw-cell');
-    if (rawCell) rawCell.textContent = '₹' + raw.toLocaleString();
+    if (rawCell) rawCell.textContent = '₹' + money(raw);
     tr.querySelector('.rnd-cell').innerHTML   = rndDisp(rnd);
-    tr.querySelector('.net-cell').textContent = '₹' + net.toLocaleString();
+    tr.querySelector('.net-cell').textContent = '₹' + money(net);
+    const sal = salaryOf(r);
+    tr.querySelector('.base-col').textContent = sal === '' ? '—' : '₹' + money(sal);
   }
 
   function updateFooterTotals() {
@@ -607,21 +662,23 @@
     });
     const grandTotal = totalCash + totalBank;
 
+    // while printing, the label span shrinks by the hidden columns (1–6) so totals stay under Net Amount
+    const hid = printingNow ? printHidden : new Set();
+    const span = 7 - [1, 3, 4, 5, 6, 7].filter(c => hid.has(c)).length;
+    const amtTd = v => hid.has(8) ? '' : `<td class="foot-amount">₹${money(v)}</td>`;
+    const tail  = (hid.has(9) ? '' : '<td></td>') + '<td class="sig-col"></td>';
     tfoot.innerHTML = `
       <tr class="foot-cash">
-        <td colspan="6"><div class="foot-label"><span class="foot-dot" style="background:#7c3aed;"></span><span>Total Cash</span></div></td>
-        <td class="foot-amount">₹${totalCash.toLocaleString()}</td>
-        <td></td><td class="sig-col"></td>
+        <td colspan="${span}"><div class="foot-label"><span class="foot-dot" style="background:#7c3aed;"></span><span>Total Cash</span></div></td>
+        ${amtTd(totalCash)}${tail}
       </tr>
       <tr class="foot-bank">
-        <td colspan="6"><div class="foot-label"><span class="foot-dot" style="background:#0ea5e9;"></span><span>Total Bank (CUB)</span></div></td>
-        <td class="foot-amount">₹${totalBank.toLocaleString()}</td>
-        <td></td><td class="sig-col"></td>
+        <td colspan="${span}"><div class="foot-label"><span class="foot-dot" style="background:#0ea5e9;"></span><span>Total Bank (CUB)</span></div></td>
+        ${amtTd(totalBank)}${tail}
       </tr>
       <tr class="foot-grand">
-        <td colspan="6"><div class="foot-label"><i class="fa-solid fa-sigma" style="font-size:10px;"></i><span>Grand Total</span></div></td>
-        <td class="foot-amount">₹${grandTotal.toLocaleString()}</td>
-        <td></td><td class="sig-col"></td>
+        <td colspan="${span}"><div class="foot-label"><i class="fa-solid fa-sigma" style="font-size:10px;"></i><span>Grand Total</span></div></td>
+        ${amtTd(grandTotal)}${tail}
       </tr>
     `;
 
@@ -748,7 +805,7 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
     if (!empData.length) return showToast('No data to export', 'warning');
     const month = document.getElementById('inc_month').value;
 
-    const headers = ['S.No', 'Name', 'Included', 'Incentive Days', 'Incentive (₹)', 'RND', 'Net Amount (₹)', 'MOP'];
+    const headers = ['S.No', 'Name', 'Included', 'Net Salary (₹)', 'Incentive Days', 'Incentive (₹)', 'RND', 'Amount (₹)', 'MOP'];
     const sortedEx = [...empData].sort((a, b) => {
       const rank = r => (isBankMop(r) ? 0 : 1);
       if (rank(a) !== rank(b)) return rank(a) - rank(b);
@@ -757,8 +814,8 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
     const rows = sortedEx.map((r, i) => {
       const { raw, rnd, net } = calcRow(r);
       return [
-        i + 1, r.name, r.checked ? 'YES' : 'NO',
-        r.fixed != null ? 'FIXED' : (r.days % 1 === 0 ? r.days : parseFloat(r.days.toFixed(1))),
+        i + 1, r.name, r.checked ? 'YES' : 'NO', salaryOf(r),
+        r.fixed != null ? (r.fixedDays || 'FIXED') : (r.days % 1 === 0 ? r.days : parseFloat(r.days.toFixed(1))),
         raw, rnd, net,
         isBankMop(r) ? 'BANK' : 'CASH'
       ];
@@ -769,12 +826,12 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
       const { net } = calcRow(r);
       if (isBankMop(r)) totalBank += net; else totalCash += net;
     });
-    rows.push(['', 'Total Cash',      '', '', '', '', totalCash,             'CASH']);
-    rows.push(['', 'Total Bank(CUB)', '', '', '', '', totalBank,             'BANK']);
-    rows.push(['', 'Grand Total',     '', '', '', '', totalCash + totalBank, ''   ]);
+    rows.push(['', 'Total Cash',      '', '', '', '', '', totalCash,             'CASH']);
+    rows.push(['', 'Total Bank(CUB)', '', '', '', '', '', totalBank,             'BANK']);
+    rows.push(['', 'Grand Total',     '', '', '', '', '', totalCash + totalBank, ''   ]);
 
     const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-    ws['!cols'] = [{ wch:5 }, { wch:26 }, { wch:9 }, { wch:14 }, { wch:16 }, { wch:8 }, { wch:18 }, { wch:8 }];
+    ws['!cols'] = [{ wch:5 }, { wch:26 }, { wch:9 }, { wch:14 }, { wch:14 }, { wch:16 }, { wch:8 }, { wch:18 }, { wch:8 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, fileSlug().slice(0, 28) + ' ' + month);
     XLSX.writeFile(wb, `${fileSlug()}_${month}.xlsx`);
@@ -822,14 +879,22 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
         const aoa  = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
 
         // find the header row (first 10 rows) containing a Name and an Amount column
-        let hdrIdx = -1, cName = -1, cAmt = -1, cId = -1;
+        // Amount column: "Amount"/"Bonus"/"Incentive", else an "N-Days Salary" column.
+        // Optional Days column (or the N in "N-Days Salary") fills Incentive Days.
+        // A "Salary" column + days → amount is worked out here (salary ÷ month days × days).
+        let hdrIdx = -1, cName = -1, cAmt = -1, cId = -1, cDays = -1, hdrDays = null, cSal = -1;
         for (let i = 0; i < Math.min(10, aoa.length); i++) {
           const h = aoa[i].map(c => String(c).trim().toLowerCase());
           const n = h.findIndex(c => /name/.test(c));
-          const a = h.findIndex(c => /amount|bonus|amt|incentive/.test(c));
-          if (n !== -1 && a !== -1) {
-            hdrIdx = i; cName = n; cAmt = a;
+          let a = h.findIndex(c => /amount|bonus|amt|incentive/.test(c));
+          if (a === -1) a = h.findIndex(c => /\d\s*-?\s*days?\b/.test(c) && /salary|amount/.test(c));
+          const sl = h.findIndex(c => /^(net\s*)?salary$/.test(c));
+          if (n !== -1 && (a !== -1 || sl !== -1)) {
+            hdrIdx = i; cName = n; cAmt = a; cSal = sl;
             cId = h.findIndex(c => /emp.*id|^id$|emp.*code|^code$/.test(c));
+            cDays = h.findIndex((c, k) => k !== a && /^(incentive\s*)?days?$/.test(c));
+            const m = a === -1 ? null : h[a].match(/(\d+(?:\.\d+)?)\s*-?\s*days?\b/);
+            if (m) hdrDays = parseFloat(m[1]);
             break;
           }
         }
@@ -843,16 +908,23 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
         });
 
         const matched = new Map();   // emp row -> amount
+        const daysOf  = new Map();   // emp row -> days (from Days column / header)
+        const salOf   = new Map();   // emp row -> salary (from Salary column)
         const unmatched = [];
         for (let i = hdrIdx + 1; i < aoa.length; i++) {
           const row  = aoa[i];
           const name = String(row[cName] || '').trim();
           const id   = cId !== -1 ? String(row[cId] || '').trim() : '';
-          const amt  = Math.round(parseFloat(String(row[cAmt]).replace(/[^\d.\-]/g, '')) || 0);
+          const num  = c => c === -1 ? 0 : parseFloat(String(row[c]).replace(/[^\d.\-]/g, '')) || 0;
+          const amt  = r2(num(cAmt));
+          const sal  = num(cSal);
           if (!name && !id) continue;
           if (/^(grand\s*)?total/i.test(name)) continue;
           const emp = (id && byId[id]) || byName[normName(name)];
-          if (!emp) { if (amt > 0) unmatched.push(name || id); continue; }
+          if (!emp) { if (amt > 0 || sal > 0) unmatched.push(name || id); continue; }
+          const d = cDays !== -1 ? parseFloat(row[cDays]) : hdrDays;
+          if (d > 0) daysOf.set(emp, d);
+          if (sal > 0 && d > 0) { salOf.set(emp, sal); matched.set(emp, 1); continue; }
           matched.set(emp, (matched.get(emp) || 0) + amt);
         }
 
@@ -861,7 +933,14 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
         const kept = pool.filter(r => (matched.get(r) || 0) > 0);
         if (!kept.length) return showToast('All matched amounts were blank or 0', 'warning');
         empData = kept;
-        empData.forEach(r => { r.fixed = matched.get(r); r.checked = true; });
+        empData.forEach(r => {
+          r.checked = true;
+          if (salOf.has(r)) {   // Salary + Days: amount = salary ÷ month days × days
+            r.base_salary = salOf.get(r); r.days = daysOf.get(r); r.fixed = null; r.fixedDays = null;
+          } else {
+            r.fixed = matched.get(r); r.fixedDays = daysOf.get(r) || null;
+          }
+        });
         setImportMode(true);
         hideDeclaredBadge();
         renderTable();
@@ -884,6 +963,41 @@ ${lhSrc ? `<img src="${lhSrc}" class="lh">` : ''}
     hideDeclaredBadge();
     loadEmployees();   // reload the full staff list (import trimmed it to the sheet)
   }
+
+  // ── PRINT COLUMNS — tick which columns go on the printed statement ──────
+  const PRINT_COLS = [[1, 'S.No'], [3, 'Name'], [4, 'Net Salary'], [5, 'Incentive Days'], [6, 'Incentive'],
+                      [7, 'RND'], [8, 'Amount'], [9, 'MOP']];
+  const PH_KEY = 'addlInc.printHidden.v2';
+  let printHidden = new Set([5, 9]);   // default print: S.No, Name, Net Salary, Incentive, RND, Amount
+  let printingNow = false;
+  try { const saved = localStorage.getItem(PH_KEY); if (saved) printHidden = new Set(JSON.parse(saved)); } catch (_) {}
+
+  function applyPrintCols() {
+    const t = document.getElementById('inc_table');
+    PRINT_COLS.forEach(([c]) => t.classList.toggle('ph-' + c, printHidden.has(c)));
+    localStorage.setItem(PH_KEY, JSON.stringify([...printHidden]));
+  }
+
+  function togglePrintCols(ev) {
+    ev.stopPropagation();
+    const pop = document.getElementById('pcol_pop');
+    if (pop.classList.toggle('open')) {
+      pop.innerHTML = PRINT_COLS.map(([c, lbl]) =>
+        `<label><input type="checkbox" data-col="${c}" ${printHidden.has(c) ? '' : 'checked'}> ${lbl}</label>`).join('');
+      pop.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => {
+        const c = +inp.dataset.col;
+        if (inp.checked) printHidden.delete(c); else printHidden.add(c);
+        applyPrintCols();
+      }));
+    }
+  }
+  document.addEventListener('click', e => {
+    const pop = document.getElementById('pcol_pop');
+    if (pop && !pop.contains(e.target)) pop.classList.remove('open');
+  });
+  window.addEventListener('beforeprint', () => { printingNow = true;  if (empData.length) updateFooterTotals(); });
+  window.addEventListener('afterprint',  () => { printingNow = false; if (empData.length) updateFooterTotals(); });
+  applyPrintCols();
 
   loadEmployees();
 </script>
