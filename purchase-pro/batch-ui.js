@@ -112,7 +112,8 @@
     }
     if (!igst() && Math.abs(val(r.cgst) - val(r.sgst)) > 0.01) f.push(['warn', 'CGST ≠ SGST']);
     if (r.printed_total != null && Math.abs(r.printed_total - totalOf(r)) > 0.5) f.push(['warn', `Bill says ${rs(r.printed_total)}`]);
-    if (r.ai.gst_valid === false) f.push(['warn', 'Our GSTIN not found on bill']);
+    if (r.ai.other_buyer) f.push(['warn', '⛔ Billed to ' + r.ai.other_buyer + ', not AJ PVT LTD']);
+    else if (r.ai.gst_valid === false) f.push(['warn', 'Our GSTIN not found on bill']);
     const pg = party()?.gstin, sg = String(r.ai.supplier_gstin || '').replace(/\s/g, '').toUpperCase();
     if (pg && sg && sg.length === 15 && sg !== pg) f.push(['warn', `Supplier GSTIN on bill: ${sg}`]);
     if (r.tdsInfo && r.tdsInfo.required && r.tdsInfo.suggested > 0 && !(val(r.tds) > 0)) f.push(['warn', 'TDS needed']);
@@ -393,7 +394,7 @@
   }
 
   function applyAi(r, f) {
-    r.ai = { gst_valid: f.gst_valid, supplier_gstin: f.supplier_gstin || '', taxable: f.taxable_value > 0 ? n2(f.taxable_value) : null };
+    r.ai = { gst_valid: f.gst_valid, other_buyer: f.other_buyer || '', supplier_gstin: f.supplier_gstin || '', taxable: f.taxable_value > 0 ? n2(f.taxable_value) : null };
     r.bill_no = String(f.bill_no || '').toUpperCase();
     r.bill_date = /^\d{4}-\d{2}-\d{2}$/.test(f.date || '') ? f.date : '';
     const list = (Array.isArray(f.items) ? f.items : []).map(it => ({
@@ -437,6 +438,8 @@
   async function saveAll() {
     const list = B.rows.filter(r => r.checked && !isBad(r));
     if (!list.length) return;
+    const other = list.filter(r => r.ai && r.ai.other_buyer);
+    if (other.length && !(await confirmBox({ title: 'Billed to another firm', text: `${other.length} bill(s) are made out to another firm (${[...new Set(other.map(r => r.ai.other_buyer))].join(', ')}), not AJ PVT LTD: ${other.map(r => r.bill_no || '?').join(', ')}. Save them here anyway?`, okText: 'Save anyway', danger: true }))) return;
     const btn = $('#bSave'); btn.disabled = true; btn.textContent = 'Saving…';
     let ok = 0; const errs = [];
     for (const r of list) {

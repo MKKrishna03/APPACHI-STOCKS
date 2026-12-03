@@ -38,9 +38,9 @@ function safeId(...parts) {
 
 // ── AI scan prompts ─────────────────────────────────────────────────────
 const BILL_NO_HINT = 'bill_no is the invoice / bill number, printed next to a label like "Invoice No", "Inv No", "Bill No", "Tax Invoice No", "Voucher No" or "No." near the top of the bill (often in a box at the top right). Examples: "AJPL-35", "A-35", "NH-MC/06", "M57", "INV/26-27/112". Copy it exactly as printed, with letters, dashes and slashes. It is NOT the e-way bill no, GSTIN, PAN, order/challan no, HSN code, phone number or the date.';
-const GST_CHECK = BILL_NO_HINT + ' Also extract the buyer/recipient GSTIN from the bill (the one in the "Bill To" / buyer address block, NOT the supplier GSTIN). Put it in a field called "buyer_gstin". Return it exactly as printed.';
+const GST_CHECK = BILL_NO_HINT + ' Also extract the buyer/recipient GSTIN from the bill (the one in the "Bill To" / buyer address block, NOT the supplier GSTIN). Put it in a field called "buyer_gstin". Return it exactly as printed. Also put the buyer/recipient name from that block in "buyer_name" (the firm the bill is made out to, NOT the supplier).';
 const SHAPE = `{
-  "bill_no": "", "date": "YYYY-MM-DD or empty", "supplier_name": "", "supplier_gstin": "", "buyer_gstin": "",
+  "bill_no": "", "date": "YYYY-MM-DD or empty", "supplier_name": "", "supplier_gstin": "", "buyer_gstin": "", "buyer_name": "",
   "taxable_value": null, "cgst": null, "sgst": null, "igst": null, "round_off": null, "total_value": null, "tds": null, "net_value": null,
   "issue_wt": null, "wastage_wt": null,
   "items": [{"description":"","hsn":"","huid":"","pcs":null,"gross_wt":null,"less_wt":null,"net_wt":null,"rate":null,"tax_pct":null,"amount":null}]
@@ -432,6 +432,9 @@ function registerPhotos({ api, db, nowIso, who }) {
       }
       tidyFields(fields);
       fields.gst_valid = gstMatches(fields.buyer_gstin) || gstMatches(fields.our_gstin);
+      // billed to someone else (e.g. FINE JEWELS): a buyer GSTIN that is not ours, or a buyer name without APPACHI
+      const bName = String(fields.buyer_name || '').trim(), bGst = String(fields.buyer_gstin || '').replace(/\s/g, '');
+      fields.other_buyer = (bGst.length >= 10 && !fields.gst_valid) || (bName && !/appachi/i.test(bName)) ? (bName || bGst) : '';
       res.json({ fields });
     } catch (e) { res.status(/quota/.test(e.message) ? 429 : 500).json({ error: e.message }); }
   });

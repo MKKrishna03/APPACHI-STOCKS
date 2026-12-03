@@ -691,12 +691,15 @@
         const { fields } = await api('/scan', { method: 'POST', body: { image_url: url, ocr_text: ocrText[url] || null } });
         applyScan(fields);
         fx?.done([['Bill no', fields.bill_no], ['Date', fields.date], ['Supplier', fields.supplier_name || fields.vendor_name], ['Items', Array.isArray(fields.items) && fields.items.length ? fields.items.length + ' lines' : ''], ['GST', (fields.cgst || 0) + (fields.sgst || 0) + (fields.igst || 0) ? rs((fields.cgst || 0) + (fields.sgst || 0) + (fields.igst || 0)) : ''], ['Total', fields.total_value ? rs(fields.total_value) : '']]);
-        if (fields.gst_valid) setAi('✓ Filled from photo · our GSTIN found on the bill. Please check every number.', 'ok');
+        otherBuyer = fields.other_buyer || '';
+        if (otherBuyer) setAi('⛔ This bill is billed to ' + otherBuyer + ', not AJ PVT LTD. Do not enter it here.', 'bad');
+        else if (fields.gst_valid) setAi('✓ Filled from photo · our GSTIN found on the bill. Please check every number.', 'ok');
         else setAi('⚠ Filled from photo, but our GSTIN was NOT found on the bill. Check it is billed to us.', 'warn');
       } catch (e) { fx?.fail(); setAi('⚠ ' + e.message, 'bad'); }
       btn.disabled = !st.photos.length;
     };
 
+    let otherBuyer = '';   // set by the AI scan when the bill is made out to another firm
     function applyScan(f) {
       if (f.bill_no) { st.bill_no = String(f.bill_no).toUpperCase(); $('#billNo').value = st.bill_no; }
       if (f.date && /^\d{4}-\d{2}-\d{2}$/.test(f.date)) { st.bill_date = f.date; $('#billDate').value = f.date; }
@@ -755,6 +758,10 @@
       const btns = view.querySelectorAll('#saveBill, #saveNew'); btns.forEach(b => (b.disabled = true));
       const send = (extra) => (isNew ? api('/bills', { method: 'POST', body: payload(extra) }) : api('/bills/' + bill.id, { method: 'PUT', body: payload(extra) }));
       try {
+        if (otherBuyer) {
+          const ok = await confirmBox({ title: 'Billed to another firm', text: `This bill is made out to ${otherBuyer}, not AJ PVT LTD. Save it here anyway?`, okText: 'Save anyway', danger: true });
+          if (!ok) return;
+        }
         if (tdsInfo && tdsInfo.required && tdsInfo.suggested > 0 && !(val(st.tds) > 0)) {
           const ok = await confirmBox({ title: 'TDS is needed on this bill', text: `${tdsInfo.reason} TDS is ₹${tdsInfo.suggested}. Save without TDS anyway?`, okText: 'Save without TDS', danger: true });
           if (!ok) return;
