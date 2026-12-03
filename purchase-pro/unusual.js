@@ -63,7 +63,7 @@ function findUnusual({ by, parties, today, computeParty }) {
 
     // 5. GST charged but the supplier has no GSTIN (one alarm per supplier)
     const gstBills = bills.filter(b => gstOf(b) > 0);
-    if (!p.gstin && gstBills.length) { const last = gstBills[gstBills.length - 1]; add('no_gstin', pid, pid, last.bill_date, 'GST paid, no GSTIN', `${gstBills.length} bill(s) with GST ${rs(gstBills.reduce((s, b) => s + gstOf(b), 0))} — add the supplier's GSTIN or the GST can't be claimed`, `#/suppliers`); }
+    if (!p.gstin && gstBills.length) { const last = gstBills[gstBills.length - 1]; add('no_gstin', pid, pid, last.bill_date, 'GST paid, no GSTIN', `${gstBills.length} bill(s) with GST ${rs(gstBills.reduce((s, b) => s + gstOf(b), 0))} — add the supplier's GSTIN or the GST can't be claimed`, `#/suppliers/${pid}`); }
 
     // 6. GST % different from this supplier's usual % (needs 3+ GST bills of that kind)
     for (const kind of Object.keys(KL)) {

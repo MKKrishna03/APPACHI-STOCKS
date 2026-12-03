@@ -86,7 +86,7 @@
       }
     }
     // 2) money paid that no bill uses → a bill may be missing
-    for (const p of pays) if (p.unused > 1) find.push({ lvl: p.days >= 7 ? 'bad' : 'warn', html: `Payment of <b>${rs(p.total)}</b> on ${esc(fmtDate(p.pay_date))}: <b>${rs(p.unused)}</b> is not matched to any bill — kept as advance. ${p.days >= 7 ? 'A bill may be missing — ask the supplier.' : ''}` });
+    for (const p of pays) if (p.unused > 1) find.push({ lvl: p.days >= 7 ? 'bad' : 'warn', html: `Paid <b>${rs(p.total)}</b> on ${esc(fmtDate(p.pay_date))}, but bills use only ${rs(n2(p.total - p.unused))}. <b>${rs(p.unused)} extra</b> is kept as advance.${p.days >= 7 ? ' Missing bill? Ask the supplier.' : ''}` });
     for (const p of pays) if (p.unused > 0.005 && p.unused <= 1) find.push({ lvl: 'warn', html: `Payment on ${esc(fmtDate(p.pay_date))} is ${rs(p.unused)} more than the bills — paise difference.` });
     // 3) gold / silver not back
     for (const i of a.issues) if (i.remaining > 0.0005) find.push({ lvl: i.days > 15 ? 'bad' : 'warn', html: `Issue <b>${esc(i.issue_no)}</b> (${esc(fmtDate(i.issue_date))}, ${i.days} days): <b>${n3(i.remaining).toFixed(3)} g</b> not received back yet${i.received > 0 ? ` (${n3(i.received).toFixed(3)} g received)` : ''}.` });
@@ -94,7 +94,7 @@
 
     // bill-by-bill: who paid it
     const rows = bills.map(b => {
-      const by = b.links.map(l => { const p = payById(l.key); return p ? `<span class="mt-pay" title="Payment of ${rs(p.total)}">${esc(fmtDate(p.pay_date))} · ${rs(l.amount)}${Math.abs(l.amount - p.total) > 0.005 ? ` <i>of ${rs(p.total)}</i>` : ''}</span>` : `<span class="mt-pay">${esc(l.to)} · ${rs(l.amount)}</span>`; }).join('');
+      const by = b.links.map(l => { const p = payById(l.key); return p ? `<span class="mt-pay" title="Payment of ${rs(p.total)}">${rs(l.amount)} from ${Math.abs(l.amount - p.total) > 0.005 ? `the ${rs(p.total)} payment` : 'payment'} on ${esc(fmtDate(p.pay_date))}</span>` : `<span class="mt-pay">${esc(l.to)} · ${rs(l.amount)}</span>`; }).join('');
       const exact = b.links.length === 1 && payById(b.links[0].key) && Math.abs(payById(b.links[0].key).total - b.net) <= 0.005;
       const st = b.due <= 0.005 ? `<span class="mt-ok">✓ Paid${exact ? ' · exact' : ''}</span>` : b.due <= ROUND_LIMIT && b.paid > 0 ? `<span class="mt-warn">Short ${rs(b.due)}</span>` : `<span class="mt-bad">${rs(b.due)} due</span>`;
       return `<tr><td class="mono">${esc(fmtDate(b.bill_date))}</td><td class="cell-main">${esc(b.bill_no)}</td><td class="mono" style="text-align:right">${rs(b.net)}</td><td>${by || '<span class="dim">—</span>'}</td><td style="text-align:right">${st}</td></tr>`;
@@ -103,9 +103,9 @@
     const clean = !find.length;
     box.innerHTML = `<div class="mt ${clean ? 'clean' : ''}">
       <div class="mt-head"><b>${clean ? '✓ Match check — everything matches' : `Match check — ${find.length} thing${find.length === 1 ? '' : 's'} to look at`}</b>
-        <span class="dim">Bills ${rs(billTotal)} · Paid ${rs(paidTotal)}${Math.abs(a.money) > 0.005 ? ` · <b>${a.money > 0 ? 'we owe' : 'advance'} ${rs(Math.abs(a.money))}</b>` : ''}</span></div>
+        <span class="dim">Bills total ${rs(billTotal)} · We paid ${rs(paidTotal)}${Math.abs(a.money) > 0.005 ? ` · <b>${a.money > 0 ? 'We still owe' : 'Extra paid (advance)'} ${rs(Math.abs(a.money))}</b>` : ''}</span></div>
       ${find.length ? `<div class="mt-list">${find.map((x, i) => `<div class="mt-item ${x.lvl}"><span>${x.html}</span>${x.fix ? `<button type="button" class="btn sm" data-fix="${i}">${esc(x.fix.label)}</button>` : ''}</div>`).join('')}</div>` : ''}
-      ${bills.length ? `<details class="mt-more" ${find.length ? 'open' : ''}><summary>Bill by bill — which payment paid it</summary>
+      ${bills.length ? `<details class="mt-more" ${find.length ? 'open' : ''}><summary>Which payment paid each bill</summary>
         <div class="table-wrap"><table class="grid compact mt-table"><thead><tr><th>Bill date</th><th>Bill</th><th style="text-align:right">Amount</th><th>Paid by</th><th style="text-align:right">Status</th></tr></thead><tbody>${rows}</tbody></table></div></details>` : ''}
     </div>`;
     box.querySelectorAll('[data-fix]').forEach(btn => btn.onclick = async () => {

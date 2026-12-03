@@ -215,7 +215,7 @@
     return S.parties;
   }
 
-  async function viewSuppliers(view) {
+  async function viewSuppliers(view, parts = []) {
     view.innerHTML = '<div class="card empty">Loading suppliers…</div>';
     let list;
     try { list = await loadParties(true); } catch (e) { view.innerHTML = `<div class="card empty"><b>Could not load suppliers</b>${esc(e.message)}</div>`; return; }
@@ -280,6 +280,9 @@
       openSupplier(list.find(p => p.id === Number(tr.dataset.id)));
     };
     $('#newSupBtn').onclick = () => openSupplier(null);
+    // #/suppliers/<id> (from Checker etc.): open that supplier's form straight away
+    const want = Number(parts[0]);
+    if (want) { const p = list.find(x => x.id === want); if (p) openSupplier(p); }
     $('#importBtn').onclick = importOld;
   }
 
