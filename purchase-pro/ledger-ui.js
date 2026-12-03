@@ -129,6 +129,8 @@
     catch (e) { main.innerHTML = errorCard(e); return; }
     const p = a.party;
     const conf = a.last_confirmation;
+    // gold columns only when this supplier has any gold / silver movement
+    const G = a.ledger.some(r => Number(r.w_out) || Number(r.w_in) || Math.abs(Number(r.w_balance) || 0) > 0.0005);
     main.innerHTML = `
       <div class="card led-card printable">
         <div class="led-head">
@@ -159,24 +161,21 @@
         <div id="lMatch" class="no-print"></div>
         ${ui.from || ui.to ? `<div class="print-only">Period: ${esc(ui.from ? fmtDate(ui.from) : 'start')} to ${esc(ui.to ? fmtDate(ui.to) : 'today')}</div>` : ''}
         <div class="table-wrap"><table class="grid led-table">
-          <thead><tr><th>Date</th><th>Particulars</th><th style="text-align:right">Debit</th><th style="text-align:right">Credit</th><th style="text-align:right">Balance</th><th style="text-align:right">Gold out</th><th style="text-align:right">Gold in</th><th style="text-align:right">Gold bal</th></tr></thead>
+          <thead><tr><th>Date</th><th>Particulars</th><th style="text-align:right">Debit (paid)</th><th style="text-align:right">Credit (bill)</th><th style="text-align:right">Balance</th>${G ? '<th style="text-align:right">Gold out</th><th style="text-align:right">Gold in</th><th style="text-align:right">Gold bal</th>' : ''}</tr></thead>
           <tbody>${a.ledger.length ? a.ledger.map(r => {
             const link = r.type === 'BILL' ? `#/bill/${r.id}` : (r.type === 'PAYMENT' || r.type === 'RECEIVED' || r.type === 'ROUNDOFF') ? `#/payments/${r.id}` : r.type === 'ISSUE' ? `#/issue/${r.id}` : r.type === 'RECEIPT' ? `#/receipt/${r.id}` : '';
             return `<tr ${link ? `data-href="${link}"` : 'style="cursor:default"'} class="${r.type === 'BF' || r.type === 'OPENING' ? 'bf-row' : ''}">
               <td class="mono">${esc(fmtDate(r.date))}</td><td><div class="cell-main">${esc(r.ref)}${r.status === 'PARTIAL' ? ' <span class="tag EXPENSE no-print">part paid</span>' : r.status === 'UNPAID' ? ' <span class="tag bad no-print">unpaid</span>' : ''}</div>${r.note ? `<div class="cell-sub">${esc(r.note)}</div>` : ''}</td>
               <td class="mono" style="text-align:right">${ledDr(r) ? rs(ledDr(r)) : ''}</td><td class="mono" style="text-align:right">${ledCr(r) ? rs(ledCr(r)) : ''}</td>
               <td class="mono cell-main" style="text-align:right">${crdr(r.balance)}</td>
-              <td class="mono" style="text-align:right">${r.w_out ? n3(r.w_out).toFixed(3) : ''}</td><td class="mono" style="text-align:right">${r.w_in ? n3(r.w_in).toFixed(3) : ''}</td>
-              <td class="mono" style="text-align:right">${n3(r.w_balance).toFixed(3)}</td></tr>`; }).join('')
-            : '<tr><td colspan="8"><div class="empty"><b>No entries</b>Nothing for this supplier in this firm yet.</div></td></tr>'}</tbody>
+              ${G ? `<td class="mono" style="text-align:right">${r.w_out ? n3(r.w_out).toFixed(3) : ''}</td><td class="mono" style="text-align:right">${r.w_in ? n3(r.w_in).toFixed(3) : ''}</td><td class="mono" style="text-align:right">${n3(r.w_balance).toFixed(3)}</td>` : ''}</tr>`; }).join('')
+            : `<tr><td colspan="${G ? 8 : 5}"><div class="empty"><b>No entries</b>Nothing for this supplier in this firm yet.</div></td></tr>`}</tbody>
           ${a.ledger.length ? (() => { const sm = (f) => a.ledger.reduce((t, r) => t + (Number(r[f]) || 0), 0);
             const dr = n2(a.ledger.reduce((t, r) => t + ledDr(r), 0)), cr = n2(a.ledger.reduce((t, r) => t + ledCr(r), 0));
             const last = a.ledger[a.ledger.length - 1], close = n2(last.balance);
-            // closing balance goes on the smaller side so Debit and Credit totals match
-            const cDr = close > 0 ? close : 0, cCr = close < 0 ? -close : 0, R = 'class="mono" style="text-align:right"';
-            return `<tfoot><tr class="foot-row"><td colspan="2">Total</td><td ${R}>${rs(dr)}</td><td ${R}>${rs(cr)}</td><td></td><td ${R}>${n3(sm('w_out')).toFixed(3)}</td><td ${R}>${n3(sm('w_in')).toFixed(3)}</td><td></td></tr>
-              <tr class="foot-row close-row"><td colspan="2">Closing balance${close > 0.005 ? ' — we owe' : close < -0.005 ? ' — advance' : ''}</td><td ${R}>${cDr ? rs(cDr) : ''}</td><td ${R}>${cCr ? rs(cCr) : ''}</td><td ${R}><b>${crdr(close)}</b></td><td></td><td></td><td ${R}><b>${n3(last.w_balance).toFixed(3)}</b></td></tr>
-              <tr class="foot-row"><td colspan="2"></td><td ${R}><b>${rs(n2(dr + cDr))}</b></td><td ${R}><b>${rs(n2(cr + cCr))}</b></td><td></td><td></td><td></td><td></td></tr></tfoot>`; })() : ''}
+            const word = close > 0.005 ? 'we owe' : close < -0.005 ? 'advance with them' : 'settled';
+            return `<tfoot><tr class="foot-row"><td colspan="2">Total</td><td class="mono" style="text-align:right">${rs(dr)}</td><td class="mono" style="text-align:right">${rs(cr)}</td><td></td>${G ? `<td class="mono" style="text-align:right">${n3(sm('w_out')).toFixed(3)}</td><td class="mono" style="text-align:right">${n3(sm('w_in')).toFixed(3)}</td><td></td>` : ''}</tr>
+              <tr class="foot-row close-row"><td colspan="4">Closing balance — ${word}</td><td class="mono" style="text-align:right"><b>${crdr(close)}</b></td>${G ? `<td></td><td></td><td class="mono" style="text-align:right"><b>${n3(last.w_balance).toFixed(3)}</b></td>` : ''}</tr></tfoot>`; })() : ''}
         </table></div>
         <div class="print-only" style="margin-top:14px">Balance: ${a.money >= 0 ? 'Payable' : 'Advance'} ${rs(Math.abs(a.money))} · Gold: ${gm(a.weight)} · Printed ${esc(fmtDate(today()))}</div>
       </div>`;

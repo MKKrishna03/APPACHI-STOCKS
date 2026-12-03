@@ -33,50 +33,81 @@
     try { await ({ balances, tds, gst, close, backup })[ru.tab](body); PP.sortAll(body); } catch (e) { body.innerHTML = errorCard(e); }
   }
 
+  // ── filters (search + drop-downs) shared by the report tabs; kept while switching tabs ──
+  const rf = { q: '', ptype: '', kind: '', sec: '', bal: 'all', gstin: '' };
+  const PTYPES = [['PURCHASE', 'Purchase'], ['LABOUR', 'Labour'], ['HALLMARK', 'Hallmark'], ['EXPENSE', 'Expense']];
+  const sel = (id, cur, opts) => `<select class="select" id="${id}" style="width:auto">${opts.map(([v, l]) => `<option value="${v}" ${cur === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const hit = (...xs) => { const q = rf.q.trim().toLowerCase(); return !q || xs.some(x => String(x || '').toLowerCase().includes(q)); };
+  // filter bar on top of a tab; redraw() runs on every change (no reload)
+  function filterBar(body, html, redraw) {
+    body.innerHTML = `<div class="toolbar rep-filters" style="flex-wrap:wrap;gap:8px;margin-bottom:12px">
+        <input class="input" id="rfQ" placeholder="Search supplier / bill no…" value="${esc(rf.q)}" style="max-width:260px">${html}
+        <button class="btn sm" id="rfClear">Clear</button></div><div id="repOut"></div>`;
+    const out = $('#repOut');
+    const run = () => { redraw(out); PP.sortAll(out); };
+    $('#rfQ').oninput = (e) => { rf.q = e.target.value; run(); };
+    body.querySelectorAll('.rep-filters select').forEach(s => s.onchange = () => { rf[s.id.slice(2).toLowerCase()] = s.value; run(); });
+    $('#rfClear').onclick = () => { Object.assign(rf, { q: '', ptype: '', kind: '', sec: '', bal: 'all', gstin: '' }); filterBar(body, html.replace(/selected/g, ''), redraw); };
+    out.onclick = (e) => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; };
+    run();
+  }
+  const kindOpts = (rows) => [['', 'All bill types'], ...[...new Set(rows.map(r => r.kind))].map(k => [k, KL()[k] || k])];
+
   async function balances(body) {
-    const acc = (await api(`/accounts?firm=${S.firm}`)).filter(a => a.active);
-    const tot = acc.reduce((s, a) => ({ m: s.m + a.money, w: s.w + a.weight, d30: s.d30 + a.buckets.d30, d60: s.d60 + a.buckets.d60, d60p: s.d60p + a.buckets.d60p }), { m: 0, w: 0, d30: 0, d60: 0, d60p: 0 });
-    body.innerHTML = `<div class="card table-wrap"><table class="grid"><thead><tr><th>Supplier</th><th style="text-align:right">Balance</th><th style="text-align:right">0–30 d</th><th style="text-align:right">31–60 d</th><th style="text-align:right">60+ d</th><th style="text-align:right">Unpaid bills</th><th style="text-align:right">Gold with them</th></tr></thead>
-      <tbody>${acc.map(a => `<tr data-href="#/ledger/${a.party_id}"><td class="cell-main">${esc(a.name)}</td><td class="mono cell-main" style="text-align:right;${a.money < 0 ? 'color:var(--warn)' : ''}">${a.money < 0 ? 'Adv ' : ''}${rs(Math.abs(a.money))}</td>
-        <td class="mono" style="text-align:right">${a.buckets.d30 ? rs(a.buckets.d30) : ''}</td><td class="mono" style="text-align:right">${a.buckets.d60 ? rs(a.buckets.d60) : ''}</td><td class="mono" style="text-align:right;color:var(--bad)">${a.buckets.d60p ? rs(a.buckets.d60p) : ''}</td>
-        <td class="mono" style="text-align:right">${a.open_bills || ''}</td><td class="mono" style="text-align:right">${Math.abs(a.weight) > 0.0005 ? gm(a.weight) : ''}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">No entries yet.</div></td></tr>'}</tbody>
-      <tfoot><tr class="foot-row"><td>Total</td><td class="mono" style="text-align:right">${rs(tot.m)}</td><td class="mono" style="text-align:right">${rs(tot.d30)}</td><td class="mono" style="text-align:right">${rs(tot.d60)}</td><td class="mono" style="text-align:right">${rs(tot.d60p)}</td><td></td><td class="mono" style="text-align:right">${gm(tot.w)}</td></tr></tfoot></table></div>`;
-    body.onclick = (e) => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; };
+    const all = (await api(`/accounts?firm=${S.firm}`)).filter(a => a.active);
+    const list = () => all.filter(a => hit(a.name, a.alias, a.city)
+      && (!rf.ptype || (a.types || []).includes(rf.ptype))
+      && (rf.bal === 'all' || (rf.bal === 'owe' ? a.money > 0.005 : rf.bal === 'adv' ? a.money < -0.005 : rf.bal === 'old' ? a.buckets.d60p > 0.005 : Math.abs(a.money) > 0.005)));
+    filterBar(body, sel('rfPtype', rf.ptype, [['', 'All supplier types'], ...PTYPES]) + sel('rfBal', rf.bal, [['all', 'All balances'], ['nz', 'With balance'], ['owe', 'We owe'], ['adv', 'Advance with them'], ['old', '60+ days due']]), (out) => {
+      const acc = list();
+      const tot = acc.reduce((s, a) => ({ m: s.m + a.money, w: s.w + a.weight, d30: s.d30 + a.buckets.d30, d60: s.d60 + a.buckets.d60, d60p: s.d60p + a.buckets.d60p }), { m: 0, w: 0, d30: 0, d60: 0, d60p: 0 });
+      out.innerHTML = `<div class="card table-wrap"><table class="grid"><thead><tr><th>Supplier</th><th style="text-align:right">Balance</th><th style="text-align:right">0–30 d</th><th style="text-align:right">31–60 d</th><th style="text-align:right">60+ d</th><th style="text-align:right">Unpaid bills</th><th style="text-align:right">Gold with them</th></tr></thead>
+        <tbody>${acc.map(a => `<tr data-href="#/ledger/${a.party_id}"><td class="cell-main">${esc(a.name)}</td><td class="mono cell-main" style="text-align:right;${a.money < 0 ? 'color:var(--warn)' : ''}">${a.money < 0 ? 'Adv ' : ''}${rs(Math.abs(a.money))}</td>
+          <td class="mono" style="text-align:right">${a.buckets.d30 ? rs(a.buckets.d30) : ''}</td><td class="mono" style="text-align:right">${a.buckets.d60 ? rs(a.buckets.d60) : ''}</td><td class="mono" style="text-align:right;color:var(--bad)">${a.buckets.d60p ? rs(a.buckets.d60p) : ''}</td>
+          <td class="mono" style="text-align:right">${a.open_bills || ''}</td><td class="mono" style="text-align:right">${Math.abs(a.weight) > 0.0005 ? gm(a.weight) : ''}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">Nothing matches.</div></td></tr>'}</tbody>
+        <tfoot><tr class="foot-row"><td>Total · ${acc.length}</td><td class="mono" style="text-align:right">${rs(tot.m)}</td><td class="mono" style="text-align:right">${rs(tot.d30)}</td><td class="mono" style="text-align:right">${rs(tot.d60)}</td><td class="mono" style="text-align:right">${rs(tot.d60p)}</td><td></td><td class="mono" style="text-align:right">${gm(tot.w)}</td></tr></tfoot></table></div>`;
+    });
     $('#repCsv').onclick = () => csv(`supplier-balances-${firmShort()}-${today()}.csv`, ['Supplier', 'Balance (+ we owe / - advance)', '0-30 days', '31-60 days', '60+ days', 'Unpaid bills', 'Gold with them (g)'],
-      acc.map(a => [a.name, n2(a.money), n2(a.buckets.d30), n2(a.buckets.d60), n2(a.buckets.d60p), a.open_bills, a.weight]));
+      list().map(a => [a.name, n2(a.money), n2(a.buckets.d30), n2(a.buckets.d60), n2(a.buckets.d60p), a.open_bills, a.weight]));
   }
 
   async function tds(body) {
-    const [rows, tv] = await Promise.all([api(`/reports/tds?firm=${S.firm}&from=${ru.from}&to=${ru.to}`), api(`/tds/turnover?firm=${S.firm}`)]);
-    const by = {};
-    rows.forEach(r => { const k = r.section; (by[k] ||= { n: 0, base: 0, tds: 0 }); by[k].n++; by[k].base += r.taxable + r.other_charges; by[k].tds += r.tds; });
-    body.innerHTML = `<div class="stats">${Object.entries(by).map(([k, v]) => `<div class="card stat"><div class="stat-n">${rs(v.tds)}</div><div class="stat-l">TDS ${k} · ${v.n} bill(s) on ${rs(v.base)}</div></div>`).join('') || '<div class="card stat"><div class="stat-n">₹0.00</div><div class="stat-l">No TDS in this period</div></div>'}</div>
-      <div class="card" style="padding:16px 18px;margin-bottom:14px"><div style="font-weight:700;margin-bottom:6px">Purchase TDS (194Q) — last year's turnover</div>
-        <div class="dim" style="font-size:12.5px;margin-bottom:10px">194Q applies only when the previous year's turnover was over ₹10 crore — then 0.1% on each supplier's purchases above ₹50 lakh in the year. The company started on 22/04/2026, so there is no purchase TDS until 31/03/2027.</div>
-        ${tv.years.length ? tv.years.map(y => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;cursor:pointer"><input type="checkbox" data-fy="${y.fy}" ${y.over_limit ? 'checked' : ''} ${S.ref.isOwner ? '' : 'disabled'} style="width:18px;height:18px"> FY ${y.fy} turnover was over ₹10 crore <span class="dim" style="font-size:12px">→ purchase TDS in FY ${Number(y.fy.slice(0, 4)) + 1}-${String(Number(y.fy.slice(0, 4)) + 2).slice(2)}</span></label>`).join('') : `<div style="font-size:13px">First year (FY ${esc(tv.first_fy)}) — nothing to set yet. After 31/03/2027 you'll tick here whether FY ${esc(tv.first_fy)} turnover crossed ₹10 crore.</div>`}
-      </div>
-      <div class="card table-wrap"><table class="grid"><thead><tr><th>Bill date</th><th>Bill no</th><th>Supplier</th><th>PAN</th><th>Section</th><th style="text-align:right">Amount (excl. GST)</th><th style="text-align:right">TDS</th></tr></thead>
-      <tbody>${rows.map(r => `<tr data-href="#/bill/${r.id}"><td>${esc(fmtDate(r.bill_date))}</td><td class="mono">${esc(r.bill_no)}</td><td class="cell-main">${esc(r.party_name)}</td><td class="mono">${esc(r.pan || 'NO PAN')}</td><td>${esc(r.section)}</td><td class="mono" style="text-align:right">${rs(r.taxable + r.other_charges)}</td><td class="mono cell-main" style="text-align:right">${rs(r.tds)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">No TDS deducted in this period.</div></td></tr>'}</tbody>${rows.length ? `<tfoot><tr class="foot-row"><td colspan="5">Total · ${rows.length} bill(s)</td><td class="mono" style="text-align:right">${rs(rows.reduce((t, r) => t + r.taxable + r.other_charges, 0))}</td><td class="mono" style="text-align:right">${rs(rows.reduce((t, r) => t + r.tds, 0))}</td></tr></tfoot>` : ''}</table></div>`;
-    body.onclick = (e) => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; };
-    body.querySelectorAll('input[data-fy]').forEach(cb => cb.onchange = async () => {
-      try { await api('/tds/turnover', { method: 'POST', body: { firm: S.firm, fy: cb.dataset.fy, over_limit: cb.checked } }); toast(`FY ${cb.dataset.fy}: turnover ${cb.checked ? 'over' : 'not over'} ₹10 crore`); }
-      catch (e) { cb.checked = !cb.checked; toast(e.message, 'bad'); }
+    const [all, tv] = await Promise.all([api(`/reports/tds?firm=${S.firm}&from=${ru.from}&to=${ru.to}`), api(`/tds/turnover?firm=${S.firm}`)]);
+    const list = () => all.filter(r => hit(r.party_name, r.bill_no, r.pan) && (!rf.sec || r.section === rf.sec) && (!rf.kind || r.kind === rf.kind));
+    const secs = [...new Set(all.map(r => r.section))];
+    filterBar(body, sel('rfSec', rf.sec, [['', 'All sections'], ...secs.map(s => [s, s])]) + (all.some(r => r.kind) ? sel('rfKind', rf.kind, kindOpts(all)) : ''), (out) => {
+      const rows = list();
+      const by = {};
+      rows.forEach(r => { const k = r.section; (by[k] ||= { n: 0, base: 0, tds: 0 }); by[k].n++; by[k].base += r.taxable + r.other_charges; by[k].tds += r.tds; });
+      out.innerHTML = `<div class="stats">${Object.entries(by).map(([k, v]) => `<div class="card stat"><div class="stat-n">${rs(v.tds)}</div><div class="stat-l">TDS ${k} · ${v.n} bill(s) on ${rs(v.base)}</div></div>`).join('') || '<div class="card stat"><div class="stat-n">₹0.00</div><div class="stat-l">No TDS in this period</div></div>'}</div>
+        ${tv.years.length ? `<div class="card" style="padding:12px 18px;margin-bottom:14px"><div style="font-weight:700;margin-bottom:4px">Purchase TDS (194Q)</div>
+          ${tv.years.map(y => `<label style="display:flex;align-items:center;gap:10px;padding:6px 0;font-size:14px;cursor:pointer"><input type="checkbox" data-fy="${y.fy}" ${y.over_limit ? 'checked' : ''} ${S.ref.isOwner ? '' : 'disabled'} style="width:18px;height:18px"> FY ${y.fy} turnover over ₹10 crore</label>`).join('')}</div>` : ''}
+        <div class="card table-wrap"><table class="grid"><thead><tr><th>Bill date</th><th>Bill no</th><th>Supplier</th><th>PAN</th><th>Section</th><th style="text-align:right">Amount (excl. GST)</th><th style="text-align:right">TDS</th></tr></thead>
+        <tbody>${rows.map(r => `<tr data-href="#/bill/${r.id}"><td>${esc(fmtDate(r.bill_date))}</td><td class="mono">${esc(r.bill_no)}</td><td class="cell-main">${esc(r.party_name)}</td><td class="mono">${esc(r.pan || 'NO PAN')}</td><td>${esc(r.section)}</td><td class="mono" style="text-align:right">${rs(r.taxable + r.other_charges)}</td><td class="mono cell-main" style="text-align:right">${rs(r.tds)}</td></tr>`).join('') || '<tr><td colspan="7"><div class="empty">Nothing matches.</div></td></tr>'}</tbody>${rows.length ? `<tfoot><tr class="foot-row"><td colspan="5">Total · ${rows.length} bill(s)</td><td class="mono" style="text-align:right">${rs(rows.reduce((t, r) => t + r.taxable + r.other_charges, 0))}</td><td class="mono" style="text-align:right">${rs(rows.reduce((t, r) => t + r.tds, 0))}</td></tr></tfoot>` : ''}</table></div>`;
+      out.querySelectorAll('input[data-fy]').forEach(cb => cb.onchange = async () => {
+        try { await api('/tds/turnover', { method: 'POST', body: { firm: S.firm, fy: cb.dataset.fy, over_limit: cb.checked } }); toast(`FY ${cb.dataset.fy}: turnover ${cb.checked ? 'over' : 'not over'} ₹10 crore`); }
+        catch (e) { cb.checked = !cb.checked; toast(e.message, 'bad'); }
+      });
     });
     $('#repCsv').onclick = () => csv(`tds-${firmShort()}-${ru.from}-to-${ru.to}.csv`, ['Bill date', 'Bill no', 'Supplier', 'PAN', 'Section', 'Amount excl GST', 'TDS'],
-      rows.map(r => [r.bill_date, r.bill_no, r.party_name, r.pan || '', r.section, n2(r.taxable + r.other_charges), n2(r.tds)]));
+      list().map(r => [r.bill_date, r.bill_no, r.party_name, r.pan || '', r.section, n2(r.taxable + r.other_charges), n2(r.tds)]));
   }
 
   async function gst(body) {
-    const rows = await api(`/reports/gst?firm=${S.firm}&from=${ru.from}&to=${ru.to}`);
+    const all = await api(`/reports/gst?firm=${S.firm}&from=${ru.from}&to=${ru.to}`);
     const sign = (k) => (k === 'CREDIT_NOTE' || k === 'DEBIT_NOTE' ? -1 : 1);
-    const t = rows.reduce((s, r) => { const g = sign(r.kind); return { tx: s.tx + g * (r.taxable + r.other_charges), c: s.c + g * r.cgst, sg: s.sg + g * r.sgst, i: s.i + g * r.igst }; }, { tx: 0, c: 0, sg: 0, i: 0 });
-    body.innerHTML = `<div class="stats"><div class="card stat"><div class="stat-n">${rs(t.tx)}</div><div class="stat-l">Taxable value</div></div><div class="card stat"><div class="stat-n">${rs(t.c)}</div><div class="stat-l">CGST</div></div><div class="card stat"><div class="stat-n">${rs(t.sg)}</div><div class="stat-l">SGST</div></div><div class="card stat"><div class="stat-n">${rs(t.i)}</div><div class="stat-l">IGST</div></div></div>
-      <div class="card table-wrap"><table class="grid"><thead><tr><th>Date</th><th>Bill no</th><th>Supplier</th><th>GSTIN</th><th>Type</th><th style="text-align:right">Taxable</th><th style="text-align:right">CGST</th><th style="text-align:right">SGST</th><th style="text-align:right">IGST</th><th style="text-align:right">Total</th></tr></thead>
-      <tbody>${rows.map(r => `<tr data-href="#/bill/${r.id}"><td>${esc(fmtDate(r.bill_date))}</td><td class="mono">${esc(r.bill_no)}</td><td class="cell-main">${esc(r.party_name)}</td><td class="mono">${r.gstin ? esc(r.gstin) : '<span class="tag bad">No GSTIN</span>'}</td><td>${esc(KL()[r.kind] || r.kind)}</td>
-        <td class="mono" style="text-align:right">${rs(r.taxable + r.other_charges)}</td><td class="mono" style="text-align:right">${r.cgst ? rs(r.cgst) : ''}</td><td class="mono" style="text-align:right">${r.sgst ? rs(r.sgst) : ''}</td><td class="mono" style="text-align:right">${r.igst ? rs(r.igst) : ''}</td><td class="mono cell-main" style="text-align:right">${rs(r.total)}</td></tr>`).join('') || '<tr><td colspan="10"><div class="empty">No bills in this period.</div></td></tr>'}</tbody>${rows.length ? `<tfoot><tr class="foot-row"><td colspan="5">Total · ${rows.length} bill(s)</td><td class="mono" style="text-align:right">${rs(t.tx)}</td><td class="mono" style="text-align:right">${rs(t.c)}</td><td class="mono" style="text-align:right">${rs(t.sg)}</td><td class="mono" style="text-align:right">${rs(t.i)}</td><td class="mono" style="text-align:right">${rs(rows.reduce((x, r) => x + sign(r.kind) * r.total, 0))}</td></tr></tfoot>` : ''}</table></div>`;
-    body.onclick = (e) => { const tr = e.target.closest('tr[data-href]'); if (tr) location.hash = tr.dataset.href; };
+    const list = () => all.filter(r => hit(r.party_name, r.bill_no, r.gstin) && (!rf.kind || r.kind === rf.kind)
+      && (!rf.gstin || (rf.gstin === 'no' ? !r.gstin : rf.gstin === 'igst' ? r.igst > 0 : !!r.gstin)));
+    filterBar(body, sel('rfKind', rf.kind, kindOpts(all)) + sel('rfGstin', rf.gstin, [['', 'All bills'], ['yes', 'With GSTIN'], ['no', 'No GSTIN'], ['igst', 'IGST only']]), (out) => {
+      const rows = list();
+      const t = rows.reduce((s, r) => { const g = sign(r.kind); return { tx: s.tx + g * (r.taxable + r.other_charges), c: s.c + g * r.cgst, sg: s.sg + g * r.sgst, i: s.i + g * r.igst }; }, { tx: 0, c: 0, sg: 0, i: 0 });
+      out.innerHTML = `<div class="stats"><div class="card stat"><div class="stat-n">${rs(t.tx)}</div><div class="stat-l">Taxable value</div></div><div class="card stat"><div class="stat-n">${rs(t.c)}</div><div class="stat-l">CGST</div></div><div class="card stat"><div class="stat-n">${rs(t.sg)}</div><div class="stat-l">SGST</div></div><div class="card stat"><div class="stat-n">${rs(t.i)}</div><div class="stat-l">IGST</div></div></div>
+        <div class="card table-wrap"><table class="grid"><thead><tr><th>Date</th><th>Bill no</th><th>Supplier</th><th>GSTIN</th><th>Type</th><th style="text-align:right">Taxable</th><th style="text-align:right">CGST</th><th style="text-align:right">SGST</th><th style="text-align:right">IGST</th><th style="text-align:right">Total</th></tr></thead>
+        <tbody>${rows.map(r => `<tr data-href="#/bill/${r.id}"><td>${esc(fmtDate(r.bill_date))}</td><td class="mono">${esc(r.bill_no)}</td><td class="cell-main">${esc(r.party_name)}</td><td class="mono">${r.gstin ? esc(r.gstin) : '<span class="tag bad">No GSTIN</span>'}</td><td>${esc(KL()[r.kind] || r.kind)}</td>
+          <td class="mono" style="text-align:right">${rs(r.taxable + r.other_charges)}</td><td class="mono" style="text-align:right">${r.cgst ? rs(r.cgst) : ''}</td><td class="mono" style="text-align:right">${r.sgst ? rs(r.sgst) : ''}</td><td class="mono" style="text-align:right">${r.igst ? rs(r.igst) : ''}</td><td class="mono cell-main" style="text-align:right">${rs(r.total)}</td></tr>`).join('') || '<tr><td colspan="10"><div class="empty">Nothing matches.</div></td></tr>'}</tbody>${rows.length ? `<tfoot><tr class="foot-row"><td colspan="5">Total · ${rows.length} bill(s)</td><td class="mono" style="text-align:right">${rs(t.tx)}</td><td class="mono" style="text-align:right">${rs(t.c)}</td><td class="mono" style="text-align:right">${rs(t.sg)}</td><td class="mono" style="text-align:right">${rs(t.i)}</td><td class="mono" style="text-align:right">${rs(rows.reduce((x, r) => x + sign(r.kind) * r.total, 0))}</td></tr></tfoot>` : ''}</table></div>`;
+    });
     $('#repCsv').onclick = () => csv(`gst-purchases-${firmShort()}-${ru.from}-to-${ru.to}.csv`, ['Date', 'Bill no', 'Supplier', 'GSTIN', 'Type', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total'],
-      rows.map(r => [r.bill_date, r.bill_no, r.party_name, r.gstin || '', KL()[r.kind] || r.kind, n2(r.taxable + r.other_charges), n2(r.cgst), n2(r.sgst), n2(r.igst), n2(r.total)]));
+      list().map(r => [r.bill_date, r.bill_no, r.party_name, r.gstin || '', KL()[r.kind] || r.kind, n2(r.taxable + r.other_charges), n2(r.cgst), n2(r.sgst), n2(r.igst), n2(r.total)]));
   }
 
   async function close(body) {
