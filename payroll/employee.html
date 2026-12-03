@@ -169,6 +169,8 @@
                 <div class="form-group" id="account_number_section" style="display:none;">
                   <label class="form-label">Account Number</label>
                   <input type="text" name="account_number" id="account_number" class="form-control" placeholder="Bank account number">
+                  <label class="form-label" style="margin-top:10px;">Name in Bank (official)</label>
+                  <input type="text" name="bank_name" id="bank_name" class="form-control" placeholder="As in passbook — used on bank slips">
                 </div>
                 <div class="form-group">
                   <label class="form-label">Gross Salary (₹)</label>
@@ -296,7 +298,7 @@
     const sec = document.getElementById('account_number_section');
     const inp = document.getElementById('account_number');
     if (mop === 'BANK') { sec.style.display = 'block'; inp.required = false; }
-    else { sec.style.display = 'none'; inp.required = false; inp.value = ''; }
+    else { sec.style.display = 'none'; inp.required = false; inp.value = ''; document.getElementById('bank_name').value = ''; }
   }
 
   function calculate() {
@@ -405,6 +407,7 @@
         document.querySelector('[name=mop]').value            = emp.mop || '';
         toggleAccount();
         document.querySelector('[name=account_number]').value = emp.account_number || '';
+        document.querySelector('[name=bank_name]').value      = emp.bank_name || '';
         document.querySelector('[name=gross_pay]').value      = emp.gross_pay || '';
         document.querySelector('[name=allowance]').value      = emp.allowance || '';
         document.getElementById('pf_enable').checked          = emp.pf_enable == 1;

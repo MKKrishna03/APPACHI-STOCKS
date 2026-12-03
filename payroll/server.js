@@ -45,6 +45,8 @@ let dbReady = false;
       await pool.query(`ALTER TABLE advances ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ`);
       await pool.query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS joining_date DATE`);
       await pool.query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS leaving_date DATE`);
+      // official name as in the bank passbook — printed on bank slips instead of employee_name
+      await pool.query(`ALTER TABLE employees ADD COLUMN IF NOT EXISTS bank_name VARCHAR`);
       await pool.query(`ALTER TABLE payroll ADD COLUMN IF NOT EXISTS allowance_deduction NUMERIC DEFAULT 0`);
       await pool.query(`
         CREATE TABLE IF NOT EXISTS summary_marked (
@@ -440,6 +442,11 @@ app.post('/api/employees', async (req, res) => {
 
   try {
     await pool.query(sql, values);
+    // official name in the bank (bank slips) — only touched when the form sends it
+    if (data.bank_name !== undefined) {
+      await pool.query(`UPDATE employees SET bank_name=$1 WHERE employee_id=$2`,
+        [String(data.bank_name || '').trim() || null, req.params.id || data.employee_id]);
+    }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -557,6 +564,11 @@ app.put('/api/employees/:id', async (req, res) => {
 
   try {
     await pool.query(sql, values);
+    // official name in the bank (bank slips) — only touched when the form sends it
+    if (data.bank_name !== undefined) {
+      await pool.query(`UPDATE employees SET bank_name=$1 WHERE employee_id=$2`,
+        [String(data.bank_name || '').trim() || null, req.params.id || data.employee_id]);
+    }
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -1269,7 +1281,7 @@ async function fetchPayrollHistory(month) {
   const [yr, mo] = month.split('-').map(Number);
   const daysInMonth = new Date(yr, mo, 0).getDate();
   const result = await pool.query(
-    `SELECT p.*, e.employee_name, e.alias_name, e.type, e.gender, e.mop, e.account_number,
+    `SELECT p.*, e.employee_name, e.alias_name, e.type, e.gender, e.mop, e.account_number, e.bank_name,
             e.ee AS emp_pf_ee, e.total_ip_contribution AS emp_esic_ip,
             e.allowance AS emp_allowance,
             e.pf_enable, e.esic_enable

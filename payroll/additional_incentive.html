@@ -505,6 +505,7 @@
           alias_name:     e.alias_name || '',
           status:         (e.status || '').trim().toUpperCase(),
           account_number: e.account_number || '',
+          bank_name:      e.bank_name || '',
           mop:            (e.mop || 'CASH').trim().toUpperCase(),
           base_salary:    (parseFloat(e.salary_after_deduction) || 0) + (parseFloat(e.allowance) || 0),
           checked:        true,
@@ -700,7 +701,7 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td>${r.employee_name || r.name}</td>
+        <td>${r.bank_name || r.employee_name || r.name}</td>
         <td>${r.account_number || '—'}</td>
         <td>₹${net.toLocaleString()}</td>
       `;
