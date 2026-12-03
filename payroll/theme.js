@@ -27,9 +27,11 @@
     { href: 'payslip.html',          icon: 'fa-file-lines',          label: 'Pay Slip' },
     { href: 'payroll_history.html',  icon: 'fa-clock-rotate-left',   label: 'Payroll History' },
     { href: 'leave_incentive.html',      icon: 'fa-award',               label: 'Leave Incentive' },
+    { href: 'leave_incentive_history.html', icon: 'fa-clock-rotate-left', label: 'Leave Incentive History' },
     { href: 'additional_incentive.html', icon: 'fa-gift',                label: 'Additional Incentive' },
     { href: 'additional_incentive_history.html', icon: 'fa-clock-rotate-left', label: 'Additional Incentive History' },
     { href: 'permission_incentive.html', icon: 'fa-user-clock',          label: 'Permission Incentive' },
+    { href: 'permission_incentive_history.html', icon: 'fa-clock-rotate-left', label: 'Permission Incentive History' },
     { href: 'salary_report.html',   icon: 'fa-file-invoice-dollar', label: 'Salary Report' }
   ];
 

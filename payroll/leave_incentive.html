@@ -276,7 +276,9 @@
 </div>
 
 <script src="theme.js"></script>
+<script src="incentive_lock.js"></script>
 <script>
+  IncLock.init('leave');
   let incData = [];
   let incDaysInMonth = 30;
   // Days-in-month divisor fix applies from August 2026 onward;
@@ -285,13 +287,16 @@
   let incFixed = true;
 
   document.getElementById('inc_month').value = new Date().toISOString().slice(0, 7);
+  { const qm = new URLSearchParams(location.search).get('month'); if (/^d{4}-d{2}$/.test(qm || '')) document.getElementById('inc_month').value = qm; }
 
   function calcRow(r) {
     const divisor = incFixed ? incDaysInMonth : 30;
     const raw = (r.base_salary / divisor) * r.days;
     // Bank/CUB: round to the nearest rupee (never a forced ceiling).
     // Cash: rounded UP to the nearest ₹10 — a different, deliberate bucketing rule, not a rounding fix.
-    const net = (r.mop === 'CUB' || r.mop === 'BANK') ? Math.round(raw) : Math.ceil(raw / 10) * 10;
+    // declared months carry the saved amount — use it as is
+    const net = r.incentiveAmt != null ? Number(r.incentiveAmt)
+      : (r.mop === 'CUB' || r.mop === 'BANK') ? Math.round(raw) : Math.ceil(raw / 10) * 10;
     const rnd = net - Math.round(raw);
     return { raw: Math.round(raw), rnd, net };
   }
@@ -328,6 +333,7 @@
       renderTable();
       renderBankSlip();
       document.getElementById('toolbar').style.display = '';
+      IncLock.refresh(month);
     } catch(e) {
       showToast('Failed to load incentive data', 'error');
     }

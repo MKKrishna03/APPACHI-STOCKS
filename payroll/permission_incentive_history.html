@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Permission Incentive History · APPACHI Payroll</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="stylesheet" href="theme.css">
+  <style>
+    #hist_table { border-collapse:collapse; font-size:13px; width:100%; }
+    #hist_table th { padding:11px 16px; color:#059669; font-weight:700; font-size:10.5px; text-transform:uppercase; letter-spacing:.7px; text-align:left; border-bottom:1px solid rgba(16,185,129,.2); background:rgba(16,185,129,.07); white-space:nowrap; }
+    #hist_table td { padding:11px 16px; border-bottom:1px solid rgba(16,185,129,.07); color:var(--c-text2); white-space:nowrap; }
+    #hist_table .num { text-align:right; }
+    .m-name { font-weight:800; color:var(--c-text); font-size:14px; }
+    .m-amt  { font-family:'Poppins',sans-serif; font-weight:800; font-size:16px; color:#059669; }
+    .lock   { color:#059669; font-weight:700; font-size:12px; }
+  </style>
+</head>
+<body>
+<div class="bg-orb bg-orb-1"></div>
+<div class="bg-orb bg-orb-2"></div>
+<div id="toast-container"></div>
+<div class="layout">
+  <aside class="sidebar" id="sidebar"></aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-left">
+        <i class="fa-solid fa-user-clock" style="font-size:16px;color:#059669;"></i>
+        <span class="topbar-title">Permission Incentive History</span>
+      </div>
+      <div class="topbar-right">
+        <a class="btn btn-ghost btn-sm" href="permission_incentive.html"><i class="fa-solid fa-arrow-left"></i> Permission Incentive</a>
+      </div>
+    </div>
+    <div class="page-body">
+      <div class="card" style="overflow:auto;">
+        <table id="hist_table">
+          <thead><tr><th>Month</th><th class="num">Staff</th><th class="num">Total Amount</th><th>Declared</th><th></th></tr></thead>
+          <tbody id="hist_body"><tr><td colspan="5" style="text-align:center;padding:30px;color:var(--c-text3);">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="theme.js"></script>
+<script src="incentive_history_page.js"></script>
+<script>IncHistory('permission');</script>
+</body>
+</html>

@@ -450,12 +450,20 @@
     btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
 
     try {
-      const res  = await fetch('/payroll/api/additional-incentive/bulk', {
+      const send = (replace) => fetch('/payroll/api/additional-incentive/bulk', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ month, incentive_name: name, rows })
+        body: JSON.stringify({ month, incentive_name: name, rows, replace })
       });
-      const data = await res.json();
+      // Editing from History replaces that batch; otherwise an existing batch is never overwritten without asking
+      let res  = await send(!!(editMonth && editName && month === editMonth && name === editName));
+      let data = await res.json();
+      if (data.exists) {
+        if (!confirm(`"${name}" for ${month} is already declared.
+Replace the saved amounts?`)) { showToast('Not saved — declared amounts kept', 'info'); return; }
+        res  = await send(true);
+        data = await res.json();
+      }
       if (data.error) throw new Error(data.error);
       showToast(`Declared "${name}" for ${month} (${rows.length} employees)`, 'success');
       document.getElementById('declared_badge').style.display = '';

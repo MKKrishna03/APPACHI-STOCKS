@@ -135,6 +135,13 @@ let dbReady = false;
       await pool.query(`ALTER TABLE additional_incentives ADD COLUMN IF NOT EXISTS is_fixed BOOLEAN DEFAULT FALSE`);
       // salary the incentive was worked out from (imported sheets can differ from Payroll)
       await pool.query(`ALTER TABLE additional_incentives ADD COLUMN IF NOT EXISTS base_salary NUMERIC(10,2)`);
+      // Declared (locked) Leave / Permission incentive months — saved amounts never recomputed
+      await pool.query(`CREATE TABLE IF NOT EXISTS incentive_declared_months (
+          kind VARCHAR NOT NULL, month VARCHAR NOT NULL, declared_at TIMESTAMPTZ DEFAULT NOW(), declared_by TEXT,
+          employee_count INT DEFAULT 0, total_amount NUMERIC(12,2) DEFAULT 0, PRIMARY KEY (kind, month))`);
+      await pool.query(`CREATE TABLE IF NOT EXISTS incentive_declared (
+          id SERIAL PRIMARY KEY, kind VARCHAR NOT NULL, month VARCHAR NOT NULL, employee_id VARCHAR NOT NULL,
+          amount NUMERIC(12,2) DEFAULT 0, data JSONB NOT NULL, UNIQUE (kind, month, employee_id))`);
 
       // Monthly Incentive (/incentive.html): who is eligible, set by the owner
       await pool.query(`
@@ -1709,7 +1716,7 @@ app.get('/api/month-summary', async (req, res) => {
 });
 
 // ── LEAVE INCENTIVE ───────────────────────────────────────────────────────────
-async function computeLeaveIncentiveList(month) {
+async function computeLeaveIncentiveListLive(month) {
   if (!month) { const e = new Error('month required'); e.status = 400; throw e; }
   const [yr, mo] = month.split('-').map(Number);
   const daysInMonth = new Date(yr, mo, 0).getDate();
@@ -1767,6 +1774,90 @@ async function computeLeaveIncentiveList(month) {
   }
 }
 
+// ── DECLARED (LOCKED) LEAVE / PERMISSION INCENTIVE ──────────────────────────
+// Once a month is declared, every page reads the saved amounts; only the owner's own Delete unlocks it.
+const INC_KINDS = ['leave', 'permission'];
+async function getDeclaredIncentive(kind, month) {
+  if (!month) return null;
+  const m = await pool.query('SELECT * FROM incentive_declared_months WHERE kind=$1 AND month=$2', [kind, month]);
+  if (!m.rows.length) return null;
+  const r = await pool.query('SELECT data FROM incentive_declared WHERE kind=$1 AND month=$2 ORDER BY id', [kind, month]);
+  return { info: m.rows[0], rows: r.rows.map(x => x.data) };
+}
+async function computeLeaveIncentiveList(month) {
+  const d = await getDeclaredIncentive('leave', month);
+  return d ? d.rows : computeLeaveIncentiveListLive(month);
+}
+async function computePermissionIncentive(month) {
+  const d = await getDeclaredIncentive('permission', month);
+  if (!d) return computePermissionIncentiveLive(month);
+  let deductionList = [];
+  try { deductionList = (await computePermissionIncentiveLive(month)).deductionList; } catch (_) {}
+  return { incentiveList: d.rows, deductionList };
+}
+
+// GET /api/incentive-declared?kind=leave — list of declared months; with &month= — that month's lock info
+app.get('/api/incentive-declared', async (req, res) => {
+  const { kind, month } = req.query;
+  if (!INC_KINDS.includes(kind)) return res.status(400).json({ error: 'kind must be leave or permission' });
+  try {
+    if (month) {
+      const d = await getDeclaredIncentive(kind, month);
+      return res.json(d ? { declared: true, ...d.info, rows: d.rows } : { declared: false });
+    }
+    const r = await pool.query('SELECT * FROM incentive_declared_months WHERE kind=$1 ORDER BY month DESC', [kind]);
+    res.json(r.rows);
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
+// POST /api/incentive-declared {kind, month} — save this month's amounts as they stand now (refuses if already declared)
+app.post('/api/incentive-declared', async (req, res) => {
+  const { kind, month } = req.body || {};
+  if (!INC_KINDS.includes(kind) || !/^\d{4}-\d{2}$/.test(month || '')) return res.status(400).json({ error: 'kind and month required' });
+  const client = await pool.connect();
+  try {
+    const rows = kind === 'leave'
+      ? await computeLeaveIncentiveListLive(month)
+      : (await computePermissionIncentiveLive(month)).incentiveList;
+    const total = rows.reduce((t, r) => t + (parseFloat(r.incentiveAmt) || 0), 0);
+    await client.query('BEGIN');
+    const ins = await client.query(
+      `INSERT INTO incentive_declared_months (kind, month, declared_by, employee_count, total_amount)
+       VALUES ($1,$2,$3,$4,$5) ON CONFLICT (kind, month) DO NOTHING RETURNING month`,
+      [kind, month, whoOf(req), rows.length, total]);
+    if (!ins.rows.length) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'This month is already declared. Delete it in History first to declare again.' });
+    }
+    for (const r of rows) {
+      await client.query('INSERT INTO incentive_declared (kind, month, employee_id, amount, data) VALUES ($1,$2,$3,$4,$5)',
+        [kind, month, String(r.employee_id), parseFloat(r.incentiveAmt) || 0, JSON.stringify(r)]);
+    }
+    await client.query('COMMIT');
+    res.json({ success: true, employee_count: rows.length, total_amount: total });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(err.status || 500).json({ error: err.message });
+  } finally { client.release(); }
+});
+
+// DELETE /api/incentive-declared?kind=&month= — owner's own unlock
+app.delete('/api/incentive-declared', async (req, res) => {
+  const { kind, month } = req.query;
+  if (!INC_KINDS.includes(kind) || !month) return res.status(400).json({ error: 'kind and month required' });
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM incentive_declared WHERE kind=$1 AND month=$2', [kind, month]);
+    await client.query('DELETE FROM incentive_declared_months WHERE kind=$1 AND month=$2', [kind, month]);
+    await client.query('COMMIT');
+    res.json({ success: true });
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    res.status(500).json({ error: err.message });
+  } finally { client.release(); }
+});
+
 app.get('/api/leave-incentive', async (req, res) => {
   const { month } = req.query;
   try {
@@ -1814,13 +1905,18 @@ app.get('/api/additional-incentive', async (req, res) => {
 
 // POST /api/additional-incentive/bulk — declare (replace) a batch for month+name
 app.post('/api/additional-incentive/bulk', async (req, res) => {
-  const { month, incentive_name, rows } = req.body;
+  const { month, incentive_name, rows, replace } = req.body;
   if (!month || !incentive_name || !rows || !rows.length) {
     return res.status(400).json({ error: 'month, incentive_name and rows required' });
   }
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Never overwrite a declared batch unless the owner chose to replace it
+    if (!replace) {
+      const ex = await client.query('SELECT 1 FROM additional_incentives WHERE month=$1 AND incentive_name=$2 LIMIT 1', [month, incentive_name]);
+      if (ex.rows.length) { await client.query('ROLLBACK'); return res.status(409).json({ error: 'already declared', exists: true }); }
+    }
     await client.query(
       `DELETE FROM additional_incentives WHERE month=$1 AND incentive_name=$2`,
       [month, incentive_name]
@@ -1911,7 +2007,7 @@ app.get('/api/dashboard/unreserved-leaves', async (req, res) => {
 // ── PERMISSION INCENTIVE (Google Sheet → DB join) ────────────────────────────
 const PERM_INCENTIVE_MINS = 960; // 16:00 hours = threshold for 1 day earned
 
-async function computePermissionIncentive(month) {
+async function computePermissionIncentiveLive(month) {
     let daysInMonth = 30;
     if (month) {
       const [yr, mo] = month.split('-').map(Number);

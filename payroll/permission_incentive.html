@@ -276,10 +276,13 @@
 </div>
 
 <script src="theme.js"></script>
+<script src="incentive_lock.js"></script>
 <script>
+  IncLock.init('permission');
   let incData = [];
 
   document.getElementById('inc_month').value = new Date().toISOString().slice(0, 7);
+  { const qm = new URLSearchParams(location.search).get('month'); if (/^d{4}-d{2}$/.test(qm || '')) document.getElementById('inc_month').value = qm; }
 
   function calcRow(r) {
     const rnd = r.incentiveAmt - r.rawAmt;
@@ -316,6 +319,7 @@
       renderTable();
       renderBankSlip();
       document.getElementById('toolbar').style.display = '';
+      IncLock.refresh(month);
     } catch(e) {
       showToast('Failed to load permission incentive data', 'error');
     }
