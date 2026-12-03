@@ -346,6 +346,16 @@ table.grid.compact td { padding: 9px 8px; }
   table.grid td, table.grid th { border-bottom: 1px solid #ccc !important; color: #000 !important; padding: 5px 6px; font-size: 11px; }
   .lb, .bf-row td { background: #fff !important; color: #000 !important; }
   .lb b { color: #000 !important; }
+  /* fit the page: no side scroll box, table as wide as the paper, long text wraps */
+  .table-wrap { overflow: visible !important; max-height: none !important; }
+  .main, .view, .led-main, .led-card { width: 100% !important; max-width: none !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; }
+  table.grid { width: 100% !important; min-width: 0 !important; table-layout: auto; }
+  table.grid tr { break-inside: avoid; }
+  table.grid thead { display: table-header-group; }
+  .led-table th, .led-table td { white-space: normal !important; padding: 4px 5px !important; font-size: 10.5px !important; }
+  .led-table td.mono { white-space: nowrap !important; }
+  .led-table td:nth-child(2) { min-width: 0 !important; }
+  .cell-sub { font-size: 9.5px !important; }
 }
 .led-table th, .led-table td { padding: 9px 7px; white-space: nowrap; }
 .led-table td:nth-child(2) { white-space: normal; min-width: 160px; }
