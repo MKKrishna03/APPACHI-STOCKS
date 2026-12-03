@@ -25,11 +25,17 @@
         ${['tds', 'gst'].includes(ru.tab) ? `
           <div id="repRange"></div>` : ''}
         <button class="btn" id="repCsv" ${['close', 'backup'].includes(ru.tab) ? 'hidden' : ''}>Download Excel (CSV)</button>
+        <button class="btn" id="repPdf" ${['close', 'backup'].includes(ru.tab) ? 'hidden' : ''}>Download PDF</button>
       </div>
       <div id="repBody">${loadingCard()}</div>`;
     $('#repTabs').onclick = (e) => { const b = e.target.closest('.chip'); if (!b) return; ru.tab = b.dataset.t; store.set('pp_rep_tab', ru.tab); viewReports(view); };
     if ($('#repRange')) PP.dateRange($('#repRange'), ru.range, (rg) => { ru.range = rg; setRu(); viewReports(view); });
     const body = $('#repBody');
+    $('#repPdf').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true; const t = b.textContent; b.textContent = 'Making PDF…';
+      try { await reportPdf(); } catch (err) { toast('PDF failed: ' + err.message, true); }
+      finally { b.disabled = false; b.textContent = t; }
+    };
     try { await ({ balances, tds, gst, close, backup })[ru.tab](body); PP.sortAll(body); } catch (e) { body.innerHTML = errorCard(e); }
   }
 
@@ -52,6 +58,37 @@
     run();
   }
   const kindOpts = (rows) => [['', 'All bill types'], ...[...new Set(rows.map(r => r.kind))].map(k => [k, KL()[k] || k])];
+
+  // ── PDF of the report table exactly as filtered on screen (jsPDF + autotable, loaded on first use) ──
+  async function reportPdf() {
+    const table = document.querySelector('#repOut table'); if (!table) throw new Error('Nothing to download.');
+    if (!window.jspdf) await PP.loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if (!window.jspdf.jsPDF.API.autoTable) await PP.loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+    // the PDF font has no ₹ sign: amounts become plain numbers (heading says Rs)
+    const txt = (el) => el.innerText.replace(/₹\s?/g, '').replace(/\s*\n\s*/g, '\n').trim();
+    const cells = (tr) => [...tr.children].map(td => ({ content: txt(td), colSpan: td.colSpan || 1, align: td.style.textAlign || '' }));
+    const head = [...table.querySelectorAll('thead tr')].map(cells);
+    const body = [...table.querySelectorAll('tbody tr')].filter(tr => !tr.querySelector('.empty')).map(cells);
+    const foot = [...table.querySelectorAll('tfoot tr')].map(cells);
+    const ncol = head[0] ? head[0].length : 0;
+    const doc = new window.jspdf.jsPDF({ orientation: ncol > 7 ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+    const firm = (S.ref.firms.find(f => f.id === S.firm) || {}).name || '';
+    const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    const filt = [rf.q && 'Search: ' + rf.q, ...[...document.querySelectorAll('.rep-filters select')].filter(x => x.selectedIndex > 0).map(x => x.options[x.selectedIndex].text)].filter(Boolean).join(' · ');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(firm, 14, 15);
+    doc.setFontSize(11); doc.text(TABS[ru.tab], 14, 22);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    const period = ['tds', 'gst'].includes(ru.tab) ? 'Period: ' + fmtDate(ru.from) + ' to ' + fmtDate(ru.to) : 'As of ' + fmtDate(today());
+    doc.text(period + '     Amounts in Rs     Printed: ' + fmtDate(today()), 14, 28);
+    if (filt) doc.text('Filter: ' + filt, 14, 33);
+    const al = (rows) => rows.map(r => r.map(c => ({ content: c.content, colSpan: c.colSpan, styles: c.align === 'right' ? { halign: 'right' } : {} })));
+    doc.autoTable({ head: al(head), body: al(body), foot: al(foot), startY: filt ? 37 : 32, theme: 'grid', showFoot: 'lastPage',
+      styles: { fontSize: ncol > 8 ? 7.5 : 8.5, cellPadding: 1.6, lineColor: [200, 200, 200], lineWidth: 0.1, textColor: 20 },
+      headStyles: { fillColor: [238, 232, 221], textColor: 20, fontStyle: 'bold' },
+      footStyles: { fillColor: [238, 232, 221], textColor: 20, fontStyle: 'bold' },
+      didDrawPage: () => { doc.setFontSize(8); doc.text('Page ' + doc.internal.getNumberOfPages(), W - 14, H - 6, { align: 'right' }); } });
+    doc.save(TABS[ru.tab] + ' - ' + firmShort() + ' - ' + (['tds', 'gst'].includes(ru.tab) ? ru.from + ' to ' + ru.to : today()) + '.pdf');
+  }
 
   async function balances(body) {
     const all = (await api(`/accounts?firm=${S.firm}`)).filter(a => a.active);
