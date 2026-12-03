@@ -11,6 +11,44 @@
   const ledCr = r => r.type === 'BF' ? Math.max(0, n2(r.balance)) : (Number(r.debit) || 0);
   const ledDr = r => r.type === 'BF' ? Math.max(0, -n2(r.balance)) : (Number(r.credit) || 0);
   const crdr = v => Math.abs(v) < 0.005 ? rs(0) : rs(Math.abs(v)) + (v > 0 ? ' Cr' : ' Dr');
+  // ── Download the statement as a PDF (jsPDF + autotable, loaded on first use) ──
+  const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  const AUTOTABLE = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js';
+  // the PDF's built-in font has no ₹ sign, so amounts are plain numbers under "(Rs)" headings
+  const amt = v => Number(v || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const amtCrDr = v => Math.abs(v) < 0.005 ? '0.00' : amt(Math.abs(v)) + (v > 0 ? ' Cr' : ' Dr');
+  async function ledgerPdf(a, p, G) {
+    if (!window.jspdf) await PP.loadScriptOnce(JSPDF);
+    if (!window.jspdf.jsPDF.API.autoTable) await PP.loadScriptOnce(AUTOTABLE);
+    const doc = new window.jspdf.jsPDF({ orientation: G ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+    const firm = (S.ref.firms.find(f => f.id === S.firm) || {}).name || '';
+    const W = doc.internal.pageSize.getWidth();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.text(firm, 14, 15);
+    doc.setFontSize(11); doc.text('Supplier statement — ' + p.name, 14, 22);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9);
+    doc.text('Period: ' + (ui.from ? fmtDate(ui.from) : 'start') + ' to ' + (ui.to ? fmtDate(ui.to) : 'today') + '     Printed: ' + fmtDate(today()), 14, 28);
+    const head = ['Date', 'Particulars', 'Debit (paid) Rs', 'Credit (bill) Rs', 'Balance Rs', ...(G ? ['Gold out', 'Gold in', 'Gold bal'] : [])];
+    const body = a.ledger.map(r => [fmtDate(r.date), r.ref + (r.note ? '\n' + r.note : ''), ledDr(r) ? amt(ledDr(r)) : '', ledCr(r) ? amt(ledCr(r)) : '', amtCrDr(r.balance),
+      ...(G ? [r.w_out ? n3(r.w_out).toFixed(3) : '', r.w_in ? n3(r.w_in).toFixed(3) : '', n3(r.w_balance).toFixed(3)] : [])]);
+    const last = a.ledger[a.ledger.length - 1] || { balance: 0, w_balance: 0 };
+    const sum = f => a.ledger.reduce((t, r) => t + f(r), 0), close = n2(last.balance);
+    const foot = [
+      ['Total', '', amt(sum(ledDr)), amt(sum(ledCr)), '', ...(G ? [n3(sum(r => Number(r.w_out) || 0)).toFixed(3), n3(sum(r => Number(r.w_in) || 0)).toFixed(3), ''] : [])],
+      ['Closing balance — ' + (close > 0.005 ? 'we owe' : close < -0.005 ? 'advance with them' : 'settled'), '', '', '', amtCrDr(close), ...(G ? ['', '', n3(last.w_balance).toFixed(3)] : [])],
+    ];
+    const right = {}; [2, 3, 4, 5, 6, 7].forEach(i => { right[i] = { halign: 'right' }; });
+    doc.autoTable({ head: [head], body, foot, startY: 32, theme: 'grid', showFoot: 'lastPage',
+      styles: { fontSize: 8.5, cellPadding: 1.8, lineColor: [200, 200, 200], lineWidth: 0.1, textColor: 20 },
+      headStyles: { fillColor: [238, 232, 221], textColor: 20, fontStyle: 'bold' },
+      footStyles: { fillColor: [238, 232, 221], textColor: 20, fontStyle: 'bold' },
+      columnStyles: { 0: { cellWidth: 22 }, 1: { cellWidth: 'auto' }, ...right },
+      didParseCell: (d) => {
+        if (d.column.index >= 2) d.cell.styles.halign = 'right';   // money / weight line up on the right everywhere
+        if (d.section === 'foot' && d.column.index === 0) { d.cell.colSpan = d.row.index === 1 ? 4 : 2; d.cell.styles.halign = 'left'; }
+      },
+      didDrawPage: () => { doc.setFontSize(8); doc.text('Page ' + doc.internal.getNumberOfPages(), W - 14, doc.internal.pageSize.getHeight() - 6, { align: 'right' }); } });
+    doc.save('Ledger - ' + p.name.replace(/[\\/:*?"<>|]/g, '') + ' - ' + today() + '.pdf');
+  }
   const ui = { q: '', types: store.get('pp_led_types', []), onlyBal: store.get('pp_led_onlybal', true), range: { preset: 'all', from: '', to: '' }, from: '', to: '' };
 
   async function viewLedger(view, parts) {
@@ -156,6 +194,7 @@
           <button class="btn sm" id="lConf">Confirm balance</button>
           <button class="btn sm" id="lWa">WhatsApp</button>
           <button class="btn sm" id="lPrint">Print</button>
+          <button class="btn sm" id="lPdf">Download PDF</button>
           <a class="btn sm primary" href="#/payments/new?party=${p.id}">+ Payment</a>
         </div>
         <div id="lMatch" class="no-print"></div>
@@ -184,6 +223,11 @@
     drawMatch(a, pid);
     PP.dateRange($('#lRange'), ui.range, (rg) => { ui.range = rg; [ui.from, ui.to] = PP.resolveRange(rg); drawStatement(pid); });
     $('#lPrint').onclick = () => window.print();
+    $('#lPdf').onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true; const t = b.textContent; b.textContent = 'Making PDF…';
+      try { await ledgerPdf(a, p, G); } catch (err) { toast('PDF failed: ' + err.message, true); }
+      finally { b.disabled = false; b.textContent = t; }
+    };
     $('#lStmt').onclick = () => drawStmtCheck(pid, p);
     if (openCheck) drawStmtCheck(pid, p);
     $('#lWa').onclick = () => {

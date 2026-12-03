@@ -335,6 +335,8 @@ table.grid.compact td { padding: 9px 8px; }
 @media print {
   @page { size: A4 landscape; margin: 12mm; }
   html, body { background: #fff !important; color: #000 !important; }
+  /* the page must not be its own scroll box, or only one screen prints */
+  html, body, .shell, .main, .view { height: auto !important; min-height: 0 !important; max-height: none !important; overflow: visible !important; }
   .side, .top, .led-list, .no-print, .toasts, .drawer, .drawer-backdrop, .modal-backdrop { display: none !important; }
   .shell { display: block; min-width: 0; }
   .view { padding: 0; }
@@ -352,6 +354,7 @@ table.grid.compact td { padding: 9px 8px; }
   table.grid { width: 100% !important; min-width: 0 !important; table-layout: auto; }
   table.grid tr { break-inside: avoid; }
   table.grid thead { display: table-header-group; }
+  table.grid tfoot { display: table-row-group; }   /* totals once, at the end — not on every page */
   .led-table th, .led-table td { white-space: normal !important; padding: 4px 5px !important; font-size: 10.5px !important; }
   .led-table td.mono { white-space: nowrap !important; }
   .led-table td:nth-child(2) { min-width: 0 !important; }
