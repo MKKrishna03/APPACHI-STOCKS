@@ -298,7 +298,14 @@
     $('#payRef').oninput = (e) => { st.reference = e.target.value; dirty(); };
     $('#payNotes').oninput = (e) => { st.notes = e.target.value; dirty(); };
 
+    let saving = false; // a double tap must not save the payment twice
     async function save(andNew) {
+      if (saving) return;
+      saving = true;
+      const btns = view.querySelectorAll('#savePay, #saveNewPay'); btns.forEach(b => (b.disabled = true));
+      try { await doSave(andNew); } finally { saving = false; btns.forEach(b => (b.disabled = false)); }
+    }
+    async function doSave(andNew) {
       $('#edErr').innerHTML = '';
       const body = { ...st, firm: S.firm, bill_ids: st.direction === 'PAID' ? st.bill_ids : [], chittai: st.direction === 'PAID' ? st.chittai : null };
       body.parts = st.split && val(st.amount2) > 0
