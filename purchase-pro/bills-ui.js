@@ -226,6 +226,7 @@
               <label class="btn" for="pcFile">Upload from PC</label>
               <input type="file" id="pcFile" accept="image/*,application/pdf" multiple hidden />
               <button class="btn" id="phoneBtn" type="button">Use phone (QR)</button>
+              ${isNew ? '<button class="btn" id="noGstBtn" type="button" title="Bill without GST: keep only the photo, no entry">No-GST bill (photo only)</button>' : ''}
             </div>
             <div class="qr-box hidden" id="qrBox"><div id="qrCode"></div><div class="dim" style="margin-top:8px">Scan with the phone camera. Photos appear here automatically.</div><button class="ghost-btn" id="qrStop" style="margin-top:8px">Close</button></div>
             <button class="btn primary ai-btn" id="aiBtn" type="button">AI Scan — fill from photo</button>
@@ -640,6 +641,7 @@
 
     let qrPoll = null, qrToken = null;
     const qrSeen = new Set();
+    const ng = $('#noGstBtn'); if (ng) ng.onclick = () => PP.addExpPhoto(() => { location.hash = '#/photos'; }); // photo only, saved to Photos
     $('#phoneBtn').onclick = async () => {
       try {
         await loadScript('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');

@@ -7,6 +7,9 @@
   // bills show ₹ total, issue vouchers show the weight given
   const amt = (b) => (b.isExp ? '' : b.isIssue ? gm(b.net_wt) : rs(b.total)); // no-GST photos have no amount
 
+  // no-GST photos are kept by month: show the month, not a day
+  const monthLbl = (ym) => new Date(ym + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+  const dOf = (b) => (b.isExp ? monthLbl(String(b.bill_date).slice(0, 7)) : fmtDate(b.bill_date));
   const isPdf = (u) => /\.pdf($|\?)/i.test(u) || u.includes('/raw/');
   // Cloudinary images can be resized on the fly: small JPG for the grid, full JPG for download / PDF
   const tUrl = (u) => (u.includes('/image/upload/') ? u.replace('/image/upload/', '/image/upload/w_440,h_440,c_limit,q_auto,f_jpg/') : u);
@@ -82,7 +85,14 @@
       shown.forEach(b => (every ? sel.delete(b.id) : sel.set(b.id, b)));
       draw();
     };
-    $('#phExpAdd').onclick = () => addExpPhoto(reload);
+    $('#phExpAdd').onclick = () => addExpPhoto((ym) => {
+      const [f, t] = range();
+      if ((f && `${ym}-31` < f) || (t && `${ym}-01` > t)) { // saved outside the dates on screen → show that month
+        const e = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+        ui.range = { preset: null, from: `${ym}-01`, to: `${ym}-${String(e).padStart(2, '0')}` };
+      }
+      reload();
+    });
     $('#phClr').onclick = () => { sel = new Map(); draw(); };
     $('#phJpg').onclick = () => download('jpg');
     $('#phPdf').onclick = () => download('pdf');
@@ -167,7 +177,7 @@
         <div class="ph-meta">
           <div class="ph-no">${esc(b.bill_no)} <span class="ph-kind">${esc(KL()[b.kind] || b.kind)}</span></div>
           <div class="ph-party">${esc(b.party_name || '—')}</div>
-          <div class="ph-row"><span>${esc(fmtDate(b.bill_date))}</span><b>${amt(b)}</b></div>
+          <div class="ph-row"><span>${esc(dOf(b))}</span><b>${amt(b)}</b></div>
         </div>
       </div>`;
     }).join('') || `<div class="card empty" style="grid-column:1/-1"><b>No photos here</b>${ui.acc === 'no' ? 'Every bill photo in this period is Accounted — or change the filters above.' : 'Change the filters above.'}</div>`;
@@ -251,7 +261,7 @@
             const w = im.naturalWidth * r, h = im.naturalHeight * r;
             if (pages++) doc.addPage();
             doc.setFontSize(9);
-            doc.text(`${b.isIssue ? 'Issue voucher ' : ''}${b.bill_no} · ${b.party_name || ''} · ${fmtDate(b.bill_date)} · ${amt(b).replace('₹', 'Rs ')}`, M, M + 3);
+            doc.text(`${b.isIssue ? 'Issue voucher ' : ''}${b.bill_no} · ${b.party_name || ''} · ${dOf(b)} · ${amt(b).replace('₹', 'Rs ')}`, M, M + 3);
             doc.addImage(im, 'JPEG', (W - w) / 2, M + head, w, h);
             URL.revokeObjectURL(url);
           }
@@ -311,7 +321,7 @@
     const { b, i } = lb, u = b.photos[i], k = shown.indexOf(b);
     $('#phLb').innerHTML = `
       <div class="ph-lb-top">
-        <div class="ph-lb-t"><b>${esc(b.bill_no)}</b> · ${esc(b.party_name || '')} · ${esc(fmtDate(b.bill_date))} · ${amt(b)}
+        <div class="ph-lb-t"><b>${esc(b.bill_no)}</b> · ${esc(b.party_name || '')} · ${esc(dOf(b))} · ${amt(b)}
           ${b.accounted_at ? '<span class="ph-acc static">✓ ACCOUNTED</span>' : ''}
           <span class="dim">· photo ${i + 1} of ${b.photos.length} · bill ${k + 1} of ${shown.length}</span></div>
         <div class="ph-lb-btns">
@@ -340,19 +350,30 @@
   }
   // ── No-GST expense bill photo: date + optional note + photos. No bill entry, no ledger. ──
   function addExpPhoto(done) {
-    PP.modal(`<h2>No-GST bill photo</h2>
-      <p class="dim" style="margin:0 0 10px">Only the photo is kept.</p>
-      <div class="field"><label>Bill date</label><input class="input" type="date" id="xpDate" value="${esc(today())}" /></div>
+    let saved = 0, poll = null, lastYm = ''; const seen = new Set();
+    PP.modal(`<h2>No-GST bill photos</h2>
+      <p class="dim" style="margin:0 0 10px">Only the photo is kept. Each photo = one bill.</p>
+      <div class="field"><label>Month</label><input class="input" type="month" id="xpMonth" value="${esc(today().slice(0, 7))}" /></div>
       <div class="field" style="margin-top:10px"><label>Note (optional)</label><input class="input" id="xpNote" maxlength="120" placeholder="Shop / what for" /></div>
-      <div class="field" style="margin-top:10px"><label>Photos</label><input class="input" type="file" id="xpFiles" accept="image/*,application/pdf" multiple /></div>
+      <div class="field" style="margin-top:10px"><label>From this PC</label><input class="input" type="file" id="xpFiles" accept="image/*,application/pdf" multiple /></div>
+      <label class="mini-check" style="margin-top:6px;display:inline-flex"><input type="checkbox" id="xpOne" /> All these photos are one bill</label>
+      <div style="margin-top:12px"><button type="button" class="btn sm" id="xpQr">📱 Phone: scan one QR for all bills</button></div>
+      <div class="qr-box hidden" id="xpQrBox" style="margin-top:10px"><div id="xpQrCode"></div><div class="dim" style="margin-top:8px">Scan once, then take every bill photo. Each one saves here.</div></div>
       <div class="dim" id="xpMsg" style="margin-top:8px;min-height:18px"></div>
-      <div class="modal-actions"><button class="btn" id="mNo">Cancel</button><button class="btn primary" id="mOk">Save</button></div>`);
-    const msg = (t) => { $('#xpMsg').textContent = t; };
-    $('#mNo').onclick = () => PP.closeModal();
+      <div class="modal-actions"><button class="btn" id="mNo">Done</button><button class="btn primary" id="mOk">Save PC photos</button></div>`);
+    const msg = (t) => { const el = $('#xpMsg'); if (el) el.textContent = t; };
+    const close = () => { clearInterval(poll); PP.closeModal(); if (saved) done(lastYm); };
+    const saveOne = async (photos) => {
+      const ym = $('#xpMonth').value;
+      if (!/^d{4}-d{2}$/.test(ym)) throw new Error('Pick the month.');
+      const date = ym === today().slice(0, 7) ? today() : `${ym}-01`; lastYm = ym;
+      await api('/exp-photos', { method: 'POST', body: { firm: S.firm, date, note: $('#xpNote').value.trim(), photos } });
+      saved++; msg(`✓ ${saved} No-GST ${saved === 1 ? 'bill' : 'bills'} saved`);
+    };
+    $('#mNo').onclick = close;
     $('#mOk').onclick = async () => {
-      const files = [...$('#xpFiles').files], date = $('#xpDate').value, note = $('#xpNote').value.trim();
-      if (!date) return msg('Pick the bill date.');
-      if (!files.length) return msg('Add the bill photo.');
+      const files = [...$('#xpFiles').files];
+      if (!files.length) return msg('Pick the photos, or use the phone QR.');
       $('#mOk').disabled = true;
       try {
         const urls = [];
@@ -363,10 +384,30 @@
           const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed');
           urls.push(d.url);
         }
-        msg('Saving…');
-        await api('/exp-photos', { method: 'POST', body: { firm: S.firm, date, note, photos: urls } });
-        PP.closeModal(); toast('No-GST bill photo saved.'); done();
-      } catch (e) { msg('⚠ ' + e.message); $('#mOk').disabled = false; }
+        if ($('#xpOne').checked) await saveOne(urls); else for (const u of urls) await saveOne([u]);
+        $('#xpFiles').value = '';
+      } catch (e) { msg('⚠ ' + e.message); }
+      $('#mOk').disabled = false;
+    };
+    $('#xpQr').onclick = async () => {
+      try {
+        await PP.loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
+        const sess = await api('/upload-sessions', { method: 'POST', body: { firm: S.firm, label: 'No-GST bills' } });
+        $('#xpQrCode').innerHTML = '';
+        new window.QRCode($('#xpQrCode'), { text: location.origin + sess.url, width: 180, height: 180 });
+        $('#xpQrBox').classList.remove('hidden'); $('#xpQr').disabled = true;
+        let busy = false;
+        poll = setInterval(async () => {
+          if (!$('#xpQrBox') || !$('#modalBackdrop').classList.contains('open')) { clearInterval(poll); if (saved) done(lastYm); return; } // box closed another way
+          if (busy) return; busy = true;
+          try {
+            const r = await api('/upload-sessions/' + sess.token);
+            for (const u of (r.urls || [])) { if (seen.has(u)) continue; seen.add(u); await saveOne([u]); }
+            if (r.expired) { clearInterval(poll); msg(`QR expired — ${saved} saved. Press the QR button again for more.`); $('#xpQr').disabled = false; }
+          } catch (e) { msg('⚠ ' + e.message); }
+          busy = false;
+        }, 2500);
+      } catch (e) { msg('⚠ ' + e.message); }
     };
   }
   async function delExp(b) {
@@ -404,4 +445,5 @@
   window.addEventListener('hashchange', closeLb);
 
   PP.views.photos = viewPhotos;
+  PP.addExpPhoto = addExpPhoto; // also opened from the bill form's photo area
 })();
