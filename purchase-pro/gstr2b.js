@@ -66,13 +66,21 @@ function fromJson(j) {
 // ── GSTR-2B Excel (sheets as arrays of rows, from the browser) → docs ──
 function fromSheets(sheets) {
   const docs = [];
-  let period = '', gstin = '';
+  let period = '', labelled = '', ours = false;
   for (const [name, rows] of Object.entries(sheets || {})) {
     if (!Array.isArray(rows)) continue;
     // header text anywhere: our GSTIN and the tax period (e.g. "Tax period: October 2026" / "102026")
+    // supplier rows can start inside these first rows, so a supplier's GSTIN is never taken as the file's GSTIN
+    for (const r of rows.slice(0, 8)) {
+      const line = (r || []).map(c => String(c || '')).join(' ').toUpperCase();
+      const isLabel = /GSTIN/.test(line) && !/SUPPLIER/.test(line);
+      for (const g of line.match(/\b[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}\b/g) || []) {
+        if (g === FIRM_GSTIN) ours = true;
+        else if (isLabel && !labelled) labelled = g;
+      }
+    }
     for (const r of rows.slice(0, 8)) for (const c of r || []) {
       const s = String(c || '');
-      const g = s.toUpperCase().match(/\b[0-9]{2}[A-Z0-9]{10}[0-9A-Z]{3}\b/); if (g && !gstin) gstin = g[0];
       const mm = s.match(/(January|February|March|April|May|June|July|August|September|October|November|December)[^0-9]{0,6}(\d{4})/i);
       if (mm && !period) period = `${mm[2]}-${String('january february march april may june july august september october november december'.split(' ').indexOf(mm[1].toLowerCase()) + 1).padStart(2, '0')}`;
     }
@@ -114,7 +122,7 @@ function fromSheets(sheets) {
     }
     docs.push(...byKey.values());
   }
-  return { docs, period, gstin };
+  return { docs, period, gstin: ours ? FIRM_GSTIN : labelled };
 }
 
 function normalise(body) {
