@@ -153,6 +153,8 @@ function match(periods, by, parties) {
       const n = normNo(d.no), dg = digitsOf(d.no);
       // 1. same bill no  2. same number part + same taxable  3. same taxable (±₹1) and date within 3 days
       let b = cands.find(x => normNo(x.bill_no) === n), how = 'no';
+      // some suppliers file their debit note in the invoice list: match it by the exact bill no only
+      if (!b && d.type === 'INV') b = billsOf(pid).find(x => x.kind === 'DEBIT_NOTE' && !found.has(x.id) && normNo(x.bill_no) === n);
       if (!b && dg.length >= 3) { b = cands.find(x => digitsOf(x.bill_no) === dg && Math.abs(x.taxable - d.taxable) <= 1); if (b) how = 'num'; }
       const mn = mainNo(d.no);
       if (!b && mn.length >= 2) { b = cands.find(x => mainNo(x.bill_no) === mn && Math.abs(x.taxable - d.taxable) <= 1); if (b) how = 'num'; }
