@@ -16,7 +16,7 @@
   const ui = Object.assign({ party: '', kind: '', acc: 'no', q: '', markOnDl: true }, store.get('pp_photos_ui', {}));
   ui.range = { preset: 'tm', from: '', to: '' }; // always opens on this month
   const save = () => store.set('pp_photos_ui', ui);
-  let all = [], shown = [], sel = new Set(), lb = null;
+  let all = [], shown = [], sel = new Map(), lb = null; // sel: id → bill, kept across filters until cleared
   const range = () => PP.resolveRange(ui.range);
 
   async function viewPhotos(view) {
@@ -33,7 +33,7 @@
           bill_date: i.issue_date, net_wt: i.net_wt, photos: i.photos, accounted_at: i.accounted_at, accounted_by_name: i.accounted_by_name });
       }
     } catch (e) { view.innerHTML = errorCard(e); return; }
-    sel = new Set();
+    for (const b of all) if (sel.has(b.id)) sel.set(b.id, b); // keep the selection, use the fresh copy
     const parties = [...new Map(all.map(b => [b.party_id, b.party_name || '—'])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
     const kinds = [...new Set(all.map(b => b.kind))];
     if (ui.party && !parties.some(p => String(p[0]) === ui.party)) ui.party = '';
@@ -55,6 +55,7 @@
         ${noPhoto ? `<a class="ph-miss" href="#/checker" title="Bills saved without a photo — see the Checker">${noPhoto} ${noPhoto === 1 ? 'bill' : 'bills'} without photo</a>` : ''}
         <span class="spacer"></span>
         <button type="button" class="btn sm" id="phAll">Select all</button>
+        <button type="button" class="btn sm" id="phClr" hidden>Clear selection</button>
         <label class="ph-chk"><input type="checkbox" id="phMark" ${ui.markOnDl ? 'checked' : ''} /> Mark Accounted on download</label>
         <button type="button" class="btn sm" id="phJpg" disabled>Download JPG</button>
         <button type="button" class="btn sm" id="phPdf" disabled>Download PDF</button>
@@ -72,19 +73,20 @@
     $('#phAcc').onclick = (e) => { const b = e.target.closest('[data-acc]'); if (!b) return; ui.acc = b.dataset.acc; save(); $('#phAcc').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); draw(); };
     $('#phMark').onchange = () => { ui.markOnDl = $('#phMark').checked; save(); };
     $('#phAll').onclick = () => {
-      const ids = shown.map(b => b.id), every = ids.length && ids.every(id => sel.has(id));
-      ids.forEach(id => (every ? sel.delete(id) : sel.add(id)));
+      const every = shown.length && shown.every(b => sel.has(b.id));
+      shown.forEach(b => (every ? sel.delete(b.id) : sel.set(b.id, b)));
       draw();
     };
+    $('#phClr').onclick = () => { sel = new Map(); draw(); };
     $('#phJpg').onclick = () => download('jpg');
     $('#phPdf').onclick = () => download('pdf');
     $('#phAccBtn').onclick = () => markAcc(chosen(), true);
     $('#phUnacc').onclick = () => markAcc(chosen(), false);
     $('#phGrid').onclick = (e) => {
       const g = e.target.closest('[data-grp]');
-      if (g) { const grp = shown.filter(b => b.kind === g.dataset.grp), every = grp.every(b => sel.has(b.id)); grp.forEach(b => (every ? sel.delete(b.id) : sel.add(b.id))); draw(); return; }
+      if (g) { const grp = shown.filter(b => b.kind === g.dataset.grp), every = grp.every(b => sel.has(b.id)); grp.forEach(b => (every ? sel.delete(b.id) : sel.set(b.id, b))); draw(); return; }
       const c = e.target.closest('[data-sel]');
-      if (c) { e.stopPropagation(); const id = Number(c.dataset.sel); sel.has(id) ? sel.delete(id) : sel.add(id); draw(); return; }
+      if (c) { e.stopPropagation(); const id = Number(c.dataset.sel), b = shown.find(x => x.id === id); if (sel.has(id)) sel.delete(id); else if (b) sel.set(id, b); draw(); return; }
       const card = e.target.closest('[data-bill]');
       if (card) openLb(Number(card.dataset.bill), 0);
     };
@@ -121,7 +123,12 @@
     draw();
   }
 
-  const chosen = () => shown.filter(b => sel.has(b.id));
+  // grouped by bill type (Purchase, Hallmark, …), then supplier A→Z, then oldest first: same order on screen, in the viewer and in downloads
+  const rank = (k) => { const i = (S.ref?.billKinds || []).indexOf(k); return i < 0 ? 99 : i; };
+  const cmp = (a, b) => rank(a.kind) - rank(b.kind) || String(a.kind).localeCompare(String(b.kind)) ||
+    String(a.party_name || '').localeCompare(String(b.party_name || ''), 'en', { sensitivity: 'base' }) ||
+    String(a.bill_date || '').localeCompare(String(b.bill_date || '')) || a.id - b.id;
+  const chosen = () => [...sel.values()].sort(cmp); // includes selected bills hidden by the current filters
 
   function draw() {
     const q = ui.q.trim().toLowerCase();
@@ -129,18 +136,12 @@
       (!ui.party || String(b.party_id) === ui.party) && (!ui.kind || b.kind === ui.kind) &&
       (!ui.acc || (ui.acc === 'yes') === !!b.accounted_at) &&
       (!q || `${b.bill_no} ${b.party_name || ''}`.toLowerCase().includes(q)));
-    // grouped by bill type (Purchase, Hallmark, …): same order on screen, in the viewer and in downloads
-    const order = [...(S.ref?.billKinds || [])];
-    const rank = (k) => { const i = order.indexOf(k); return i < 0 ? 99 : i; };
-    // inside each type: supplier A→Z, then oldest date first
-    shown.sort((a, b) => rank(a.kind) - rank(b.kind) || String(a.kind).localeCompare(String(b.kind)) ||
-      String(a.party_name || '').localeCompare(String(b.party_name || ''), 'en', { sensitivity: 'base' }) ||
-      String(a.bill_date || '').localeCompare(String(b.bill_date || '')) || a.id - b.id);
-    for (const id of [...sel]) if (!shown.some(b => b.id === id)) sel.delete(id);
+    shown.sort(cmp);
     const nPh = shown.reduce((t, b) => t + b.photos.length, 0), ch = chosen();
     $('#phCount').innerHTML = `<b>${shown.length}</b> ${shown.length === 1 ? 'bill' : 'bills'} · ${nPh} ${nPh === 1 ? 'photo' : 'photos'}` +
       (ch.length ? ` · <span class="ph-selpill">${ch.length} selected</span>` : '');
-    $('#phAll').textContent = shown.length && shown.every(b => sel.has(b.id)) ? 'Clear selection' : 'Select all';
+    $('#phAll').textContent = shown.length && shown.every(b => sel.has(b.id)) ? 'Unselect these' : 'Select all';
+    $('#phClr').hidden = !ch.length;
     ['#phJpg', '#phPdf', '#phAccBtn', '#phUnacc'].forEach(id => { $(id).disabled = !ch.length; });
     let lastKind = null;
     $('#phGrid').innerHTML = shown.map(b => {
@@ -177,7 +178,7 @@
       const r = rb || ri;
       list.forEach(b => { b.accounted_at = r.accounted_at; b.accounted_by_name = r.accounted_by_name; });
       toast(`${list.length} ${list.length === 1 ? 'bill' : 'bills'} ${on ? 'marked Accounted' : 'unmarked'}`);
-      sel = new Set();
+      sel = new Map();
       if (lb) drawLb();
       if ($('#phGrid')) draw();
     } catch (e) { toast(e.message, true); }
