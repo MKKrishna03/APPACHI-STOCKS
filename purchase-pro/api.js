@@ -398,6 +398,7 @@ function createPurchasePro({ db, gate, notifyOwner }) {
   const bills = registerBills(helpers);
   const photos = registerPhotos(helpers);
   helpers.late.finalizePhotos = photos.finalizePhotos;
+  require('./expphotos').registerExpPhotos(helpers);   // no-GST expense bill photos (photo only)
   helpers.late.photoDups = async () => require('./photohash').dupPhotoPairs(await photos.photoHash.billPhotos()); // bills.js uploads temp photos on save
   const mc = require('./mc').registerMc(helpers);
   helpers.late.mcLimitError = mc.mcLimitError;          // bills.js checks the MC yearly limit

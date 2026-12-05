@@ -3,9 +3,9 @@
   'use strict';
   const PP = window.PP;
   const { $, esc, store, api, toast, S, rs, gm, fmtDate, today, loadingCard, errorCard } = PP;
-  const KL = () => Object.assign({ ISSUE: 'Issue voucher' }, PP.billKindLabel || {});
+  const KL = () => Object.assign({ ISSUE: 'Issue voucher', MC: 'MC bill', NOGST: 'No-GST expense' }, PP.billKindLabel || {});
   // bills show ₹ total, issue vouchers show the weight given
-  const amt = (b) => (b.isIssue ? gm(b.net_wt) : rs(b.total));
+  const amt = (b) => (b.isExp ? '' : b.isIssue ? gm(b.net_wt) : rs(b.total)); // no-GST photos have no amount
 
   const isPdf = (u) => /\.pdf($|\?)/i.test(u) || u.includes('/raw/');
   // Cloudinary images can be resized on the fly: small JPG for the grid, full JPG for download / PDF
@@ -24,20 +24,24 @@
     const [from, to] = range();
     try {
       const q = (from ? `&from=${from}` : '') + (to ? `&to=${to}` : '');
-      const [bills, issues] = await Promise.all([api(`/bills?firm=${S.firm}` + q), api(`/issues?firm=${S.firm}` + q)]);
-      all = bills.filter(b => !Number(b.is_mc)); // MC bills live in the MC section
+      const [bills, issues, exps] = await Promise.all([api(`/bills?firm=${S.firm}` + q), api(`/issues?firm=${S.firm}` + q), api(`/exp-photos?firm=${S.firm}` + q).catch(() => [])]);
+      // MC bills (the printed bill is their photo) get their own "MC bill" group
+      all = bills.map(b => (Number(b.is_mc) ? { ...b, kind: 'MC', isMc: true } : b));
       // issue voucher photos (not MC "OTHERS"): own group, negative id so it never clashes with a bill id
       for (const i of issues) {
         if (String(i.item_type || '').trim().toUpperCase() === 'OTHERS' || !(i.photos || []).length) continue;
         all.push({ id: -i.id, iid: i.id, isIssue: true, kind: 'ISSUE', bill_no: i.issue_no, party_id: i.party_id, party_name: i.party_name,
           bill_date: i.issue_date, net_wt: i.net_wt, photos: i.photos, accounted_at: i.accounted_at, accounted_by_name: i.accounted_by_name });
       }
+      // no-GST expense photos (photo only, no entry): id far below the issue ids so it never clashes
+      for (const x of exps) all.push({ id: -(1000000 + x.id), eid: x.id, isExp: true, kind: 'NOGST', bill_no: x.note || 'No-GST bill', party_id: 'nogst', party_name: 'No-GST expense',
+        bill_date: x.photo_date, photos: x.photos || [], accounted_at: x.accounted_at, accounted_by_name: x.accounted_by_name });
     } catch (e) { view.innerHTML = errorCard(e); return; }
     for (const b of all) if (sel.has(b.id)) sel.set(b.id, b); // keep the selection, use the fresh copy
     const parties = [...new Map(all.map(b => [b.party_id, b.party_name || '—'])).entries()].sort((a, b) => a[1].localeCompare(b[1]));
     const kinds = [...new Set(all.map(b => b.kind))];
     if (ui.party && !parties.some(p => String(p[0]) === ui.party)) ui.party = '';
-    const noPhoto = all.filter(b => !b.isIssue && !b.photos.length).length;
+    const noPhoto = all.filter(b => !b.isIssue && !b.isExp && !b.isMc && !b.photos.length).length;
 
     view.innerHTML = `
       <div class="toolbar ph-bar">
@@ -54,6 +58,7 @@
         <span class="ph-count" id="phCount"></span>
         ${noPhoto ? `<a class="ph-miss" href="#/checker" title="Bills saved without a photo — see the Checker">${noPhoto} ${noPhoto === 1 ? 'bill' : 'bills'} without photo</a>` : ''}
         <span class="spacer"></span>
+        <button type="button" class="btn sm primary" id="phExpAdd" title="Photo of a bill without GST: only the photo is kept, no entry">+ No-GST bill photo</button>
         <button type="button" class="btn sm" id="phAll">Select all</button>
         <button type="button" class="btn sm" id="phClr" hidden>Clear selection</button>
         <label class="ph-chk"><input type="checkbox" id="phMark" ${ui.markOnDl ? 'checked' : ''} /> Mark Accounted on download</label>
@@ -77,6 +82,7 @@
       shown.forEach(b => (every ? sel.delete(b.id) : sel.set(b.id, b)));
       draw();
     };
+    $('#phExpAdd').onclick = () => addExpPhoto(reload);
     $('#phClr').onclick = () => { sel = new Map(); draw(); };
     $('#phJpg').onclick = () => download('jpg');
     $('#phPdf').onclick = () => download('pdf');
@@ -132,7 +138,7 @@
 
   function draw() {
     const q = ui.q.trim().toLowerCase();
-    shown = all.filter(b => b.photos.length && !Number(b.is_mc) && /* MC bills live in the MC section */
+    shown = all.filter(b => b.photos.length &&
       (!ui.party || String(b.party_id) === ui.party) && (!ui.kind || b.kind === ui.kind) &&
       (!ui.acc || (ui.acc === 'yes') === !!b.accounted_at) &&
       (!q || `${b.bill_no} ${b.party_name || ''}`.toLowerCase().includes(q)));
@@ -171,11 +177,12 @@
   async function markAcc(list, on) {
     if (!list.length) return;
     try {
-      const bl = list.filter(b => !b.isIssue), il = list.filter(b => b.isIssue);
-      const [rb, ri] = await Promise.all([
+      const bl = list.filter(b => !b.isIssue && !b.isExp), il = list.filter(b => b.isIssue), xl = list.filter(b => b.isExp);
+      const [rb, ri, rx] = await Promise.all([
         bl.length ? api('/bills/accounted', { method: 'POST', body: { ids: bl.map(b => b.id), accounted: on } }) : null,
-        il.length ? api('/issues/accounted', { method: 'POST', body: { ids: il.map(b => b.iid), accounted: on } }) : null]);
-      const r = rb || ri;
+        il.length ? api('/issues/accounted', { method: 'POST', body: { ids: il.map(b => b.iid), accounted: on } }) : null,
+        xl.length ? api('/exp-photos/accounted', { method: 'POST', body: { ids: xl.map(b => b.eid), accounted: on } }) : null]);
+      const r = rb || ri || rx;
       list.forEach(b => { b.accounted_at = r.accounted_at; b.accounted_by_name = r.accounted_by_name; });
       toast(`${list.length} ${list.length === 1 ? 'bill' : 'bills'} ${on ? 'marked Accounted' : 'unmarked'}`);
       sel = new Map();
@@ -308,8 +315,8 @@
           ${b.accounted_at ? '<span class="ph-acc static">✓ ACCOUNTED</span>' : ''}
           <span class="dim">· photo ${i + 1} of ${b.photos.length} · bill ${k + 1} of ${shown.length}</span></div>
         <div class="ph-lb-btns">
-          <a class="btn sm" href="${b.isIssue ? '#/issues' : '#/bills/' + b.id}" data-lb="open">${b.isIssue ? 'Open issues' : 'Open bill'}</a>
-          <button type="button" class="btn sm" data-lb="crop" ${PP.canCrop(u) && !b.isIssue ? '' : 'disabled'} title="Turn the photo or cut it down to just the bill (Original photo brings it back)">Crop / Rotate</button>
+          ${b.isExp ? '<button type="button" class="btn sm" data-lb="del">Remove photo</button>' : `<a class="btn sm" href="${b.isIssue ? '#/issues' : '#/bills/' + b.id}" data-lb="open">${b.isIssue ? 'Open issues' : 'Open bill'}</a>`}
+          <button type="button" class="btn sm" data-lb="crop" ${PP.canCrop(u) && !b.isIssue && !b.isExp ? '' : 'disabled'} title="Turn the photo or cut it down to just the bill (Original photo brings it back)">Crop / Rotate</button>
           <button type="button" class="btn sm" data-lb="jpg">Download</button>
           <button type="button" class="btn sm" data-lb="acc">${b.accounted_at ? 'Remove Accounted' : 'Mark Accounted'}</button>
           <button type="button" class="btn sm" data-lb="x" aria-label="Close">✕</button>
@@ -328,8 +335,49 @@
     if (k === 'next') return step(1);
     if (k === 'jpg') return download('jpg', [lb.b]);
     if (k === 'crop') return cropShown();
+    if (k === 'del') return delExp(lb.b);
     if (k === 'acc') return markAcc([lb.b], !lb.b.accounted_at);
   }
+  // ── No-GST expense bill photo: date + optional note + photos. No bill entry, no ledger. ──
+  function addExpPhoto(done) {
+    PP.modal(`<h2>No-GST bill photo</h2>
+      <p class="dim" style="margin:0 0 10px">Only the photo is kept.</p>
+      <div class="field"><label>Bill date</label><input class="input" type="date" id="xpDate" value="${esc(today())}" /></div>
+      <div class="field" style="margin-top:10px"><label>Note (optional)</label><input class="input" id="xpNote" maxlength="120" placeholder="Shop / what for" /></div>
+      <div class="field" style="margin-top:10px"><label>Photos</label><input class="input" type="file" id="xpFiles" accept="image/*,application/pdf" multiple /></div>
+      <div class="dim" id="xpMsg" style="margin-top:8px;min-height:18px"></div>
+      <div class="modal-actions"><button class="btn" id="mNo">Cancel</button><button class="btn primary" id="mOk">Save</button></div>`);
+    const msg = (t) => { $('#xpMsg').textContent = t; };
+    $('#mNo').onclick = () => PP.closeModal();
+    $('#mOk').onclick = async () => {
+      const files = [...$('#xpFiles').files], date = $('#xpDate').value, note = $('#xpNote').value.trim();
+      if (!date) return msg('Pick the bill date.');
+      if (!files.length) return msg('Add the bill photo.');
+      $('#mOk').disabled = true;
+      try {
+        const urls = [];
+        for (const [n, f] of files.entries()) {
+          msg(`Uploading ${n + 1} of ${files.length}…`);
+          const fd = new FormData(); fd.append('firm', S.firm); fd.append('photo', f, f.name);
+          const r = await fetch('/purchase-pro/api/photos', { method: 'POST', body: fd, credentials: 'same-origin' });
+          const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Upload failed');
+          urls.push(d.url);
+        }
+        msg('Saving…');
+        await api('/exp-photos', { method: 'POST', body: { firm: S.firm, date, note, photos: urls } });
+        PP.closeModal(); toast('No-GST bill photo saved.'); done();
+      } catch (e) { msg('⚠ ' + e.message); $('#mOk').disabled = false; }
+    };
+  }
+  async function delExp(b) {
+    closeLb(); // the viewer sits above the confirm box
+    if (!(await PP.confirmBox({ title: 'Remove this photo?', text: 'The No-GST bill photo will be removed.', okText: 'Remove', danger: true }))) return;
+    try {
+      await api(`/exp-photos/${b.eid}`, { method: 'DELETE' });
+      all = all.filter(x => x !== b); sel.delete(b.id); draw(); toast('Photo removed.');
+    } catch (e) { toast(e.message, true); }
+  }
+
   // Crop the photo on screen and save it on the bill straight away (a crop step in the
   // Cloudinary link — nothing new is uploaded, the original stays and can be brought back).
   async function cropShown() {
