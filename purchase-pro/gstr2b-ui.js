@@ -6,7 +6,8 @@
   const { $, esc, api, toast, confirmBox, S, rs, fmtDate, loadingCard, errorCard, loadScriptOnce } = PP;
   const JSZIP = 'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';
   const SHEETJS = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
-  const ui = { period: '' };
+  const ui = { period: '', nfKind: '' };
+  const NF_KINDS = [['', 'All bill types'], ['PURCHASE', 'Purchase'], ['EXPENSE', 'Expense'], ['LABOUR', 'Labour'], ['HALLMARK', 'Hallmark']];
   const monthName = (m) => new Date(m + '-01T00:00:00').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const prevMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); };
   const load = (src) => (loadScriptOnce ? loadScriptOnce(src) : new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + src)); document.head.appendChild(s); }));
@@ -84,14 +85,22 @@
       <div class="dim" style="font-size:12.5px;margin:-4px 0 14px">${esc(monthName(d.period))}: ${rows.length} bill(s) on GSTR-2B · <a href="#" id="gDel" class="dim">remove this upload</a></div>
       ${section('miss', 'On GSTR-2B, not entered here — collect and enter these bills', miss, '<th></th>', r => `<td>${r.status === 'no_supplier' ? `<span class="tag bad">Supplier not added</span> <button class="ghost-btn" data-addsup="${esc(r.name || '')}">+ Add supplier</button>` : '<a class="btn sm" href="#/bills/new">+ Enter bill</a>'}</td>`)}
       ${section('amt', 'Amount differs — check our bill against the supplier\'s bill', amt, '<th>Difference</th><th>Our bill</th>', r => `<td class="bad-t" style="font-size:13px">${esc((r.diffs || []).join('; '))}</td><td><a href="#/bill/${r.bill.id}">${esc(r.bill.bill_no)}</a></td>`)}
-      ${nf.length ? `<div class="g2-sec" id="g2-nf"><div class="stmt-h">Entered here with GST, not on any GSTR-2B — supplier has not filed (GST credit at risk) · ${nf.length}</div>
+      ${nf.length ? `<div class="g2-sec" id="g2-nf"><div class="stmt-h" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Entered here with GST, not on any GSTR-2B — supplier has not filed (GST credit at risk) · <span id="nfCount">${nf.length}</span>
+          <select class="select" id="nfKind" style="width:160px;margin-left:auto">${NF_KINDS.map(([v, l]) => `<option value="${v}" ${ui.nfKind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
         <div class="card table-wrap"><table class="grid"><thead><tr><th>Bill date</th><th>Bill no</th><th>Supplier</th><th style="text-align:right">Taxable</th><th style="text-align:right">GST</th></tr></thead>
-        <tbody>${nf.map(b => `<tr data-href="#/bill/${b.id}"><td>${esc(fmtDate(b.bill_date))}</td><td class="mono cell-main"><a href="#/bill/${b.id}">${esc(b.bill_no)}</a></td><td class="cell-main">${esc(b.party_name)}<div class="dim mono" style="font-size:11.5px">${esc(b.gstin)}</div></td><td class="mono" style="text-align:right">${rs(b.taxable)}</td><td class="mono" style="text-align:right">${rs(b.tax)}</td></tr>`).join('')}</tbody></table></div>
+        <tbody>${nf.map(b => `<tr data-href="#/bill/${b.id}" data-kind="${esc(b.kind)}"><td>${esc(fmtDate(b.bill_date))}</td><td class="mono cell-main"><a href="#/bill/${b.id}">${esc(b.bill_no)}</a></td><td class="cell-main">${esc(b.party_name)}<div class="dim mono" style="font-size:11.5px">${esc(b.gstin)}</div></td><td class="mono" style="text-align:right">${rs(b.taxable)}</td><td class="mono" style="text-align:right">${rs(b.tax)}</td></tr>`).join('')}</tbody></table></div>
         </div>` : ''}
       ${section('num', 'Found, but bill no or date is typed differently', [...num, ...dt], '<th>Result</th><th>Our bill</th>', r => `<td><span class="tag ${STATUS[r.status][1]}">${STATUS[r.status][0]}</span></td><td><a href="#/bill/${r.bill.id}">${esc(r.bill.bill_no)}</a> <span class="dim">${esc(fmtDate(r.bill.bill_date))}</span></td>`)}
       ${section('ok', 'Matches', ok, '<th>Our bill</th>', r => `<td><a href="#/bill/${r.bill.id}">${esc(r.bill.bill_no)}</a></td>`)}
       `}`;
 
+    // bill type filter for the "supplier has not filed" list (hides rows, no reload)
+    const nfFilter = () => {
+      const rowsEl = view.querySelectorAll('#g2-nf tbody tr[data-kind]'); let n = 0;
+      rowsEl.forEach(tr => { const on = !ui.nfKind || tr.dataset.kind === ui.nfKind; tr.style.display = on ? '' : 'none'; if (on) n++; });
+      const c = $('#nfCount'); if (c) c.textContent = n;
+    };
+    const nfSel = $('#nfKind'); if (nfSel) { nfSel.onchange = () => { ui.nfKind = nfSel.value; nfFilter(); }; nfFilter(); }
     const msg = (t, cls) => { const el = $('#gMsg'); if (el) { el.textContent = t; el.className = cls || 'dim'; } };
     $('#gFile').onchange = async (e) => {
       const f = e.target.files[0]; e.target.value = ''; if (!f) return;
