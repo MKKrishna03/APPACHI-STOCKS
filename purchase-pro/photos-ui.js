@@ -350,7 +350,7 @@
   }
   // ── No-GST expense bill photo: date + optional note + photos. No bill entry, no ledger. ──
   function addExpPhoto(done) {
-    let saved = 0, poll = null, lastYm = ''; const seen = new Set();
+    let saved = 0, poll = null, lastYm = '';
     PP.modal(`<h2>No-GST bill photos</h2>
       <p class="dim" style="margin:0 0 10px">Only the photo is kept. Each photo = one bill.</p>
       <div class="field"><label>Month</label><input class="input" type="month" id="xpMonth" value="${esc(today().slice(0, 7))}" /></div>
@@ -391,19 +391,23 @@
     };
     $('#xpQr').onclick = async () => {
       try {
+        const ym = $('#xpMonth').value;
+        if (!/^\d{4}-\d{2}$/.test(ym)) return msg('Pick the month.');
         await PP.loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js');
-        const sess = await api('/upload-sessions', { method: 'POST', body: { firm: S.firm, label: 'No-GST bills' } });
+        // the server saves every phone photo itself, even if this box is closed
+        const sess = await api('/exp-photos/session', { method: 'POST', body: { firm: S.firm, ym, note: $('#xpNote').value.trim() } });
         $('#xpQrCode').innerHTML = '';
         new window.QRCode($('#xpQrCode'), { text: location.origin + sess.url, width: 180, height: 180 });
         $('#xpQrBox').classList.remove('hidden'); $('#xpQr').disabled = true;
-        let busy = false;
+        $('#xpMonth').disabled = true; $('#xpNote').disabled = true; lastYm = ym; // fixed for this QR
+        let busy = false, qrSaved = 0;
         poll = setInterval(async () => {
           if (!$('#xpQrBox') || !$('#modalBackdrop').classList.contains('open')) { clearInterval(poll); if (saved) done(lastYm); return; } // box closed another way
           if (busy) return; busy = true;
           try {
-            const r = await api('/upload-sessions/' + sess.token);
-            for (const u of (r.urls || [])) { if (seen.has(u)) continue; seen.add(u); await saveOne([u]); }
-            if (r.expired) { clearInterval(poll); msg(`QR expired — ${saved} saved. Press the QR button again for more.`); $('#xpQr').disabled = false; }
+            const r = await api('/exp-photos/session/' + sess.token);
+            if (r.saved > qrSaved) { saved += r.saved - qrSaved; qrSaved = r.saved; msg(`✓ ${saved} No-GST ${saved === 1 ? 'bill' : 'bills'} saved`); }
+            if (r.expired) { clearInterval(poll); msg(`QR expired — ${saved} saved. Press the QR button again for more.`); $('#xpQr').disabled = false; $('#xpMonth').disabled = false; $('#xpNote').disabled = false; }
           } catch (e) { msg('⚠ ' + e.message); }
           busy = false;
         }, 2500);
