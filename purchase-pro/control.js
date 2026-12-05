@@ -3,13 +3,15 @@
 
 // ── TDS — same as the old Purchase app ───────────────────────────────────
 // Rate by the supplier's PAN 4th letter. Purchase bills use the 194Q rates;
-// Hallmark and Labour (job work / service) use 194C. TDS = taxable value × rate, rounded up.
+// Labour (job work) uses 194C. Hallmark (testing by the hallmark centre = technical service)
+// uses 194J at 2% for bills from 01/10/2026; older Hallmark bills stay 194C (returns already filed). TDS = taxable value × rate, rounded up.
 // No yearly limits: like old Purchase, you choose per bill whether to deduct.
 // Rates are read (read-only) from old Purchase's own TDS table for the PVT LTD
 // company, so a rate changed there shows here too; these are the fallbacks.
 const DEFAULT_RATES = {
   '194Q': { letters: { P: 0.1, H: 0.1, C: 0.1, F: 0.1, A: 0.1, B: 0.1, T: 0.1 }, noPan: 5 },
   '194C': { letters: { P: 1, H: 1, C: 2, F: 2, A: 2, B: 2, T: 2, L: 2, J: 2, G: 2 }, noPan: 20 },
+  '194J': { letters: {}, any: 2, noPan: 20 },   // technical services: 2% for every PAN type
 };
 let RATES = JSON.parse(JSON.stringify(DEFAULT_RATES));
 async function loadRates() {
@@ -27,7 +29,10 @@ async function loadRates() {
     RATES = next;
   } catch (e) { console.warn('Purchase Pro: TDS rates from old Purchase not read —', e.message); }
 }
-const KIND_SECTION = { PURCHASE: '194Q', HALLMARK: '194C', LABOUR: '194C', EXPENSE: null, CREDIT_NOTE: null, DEBIT_NOTE: null };
+const KIND_SECTION = { PURCHASE: '194Q', HALLMARK: '194J', LABOUR: '194C', EXPENSE: null, CREDIT_NOTE: null, DEBIT_NOTE: null };
+
+const HALLMARK_194J_FROM = '2026-10-01';
+const sectionOf = (kind, date) => (kind === 'HALLMARK' && date && String(date) < HALLMARK_194J_FROM ? '194C' : KIND_SECTION[kind] || null);
 
 function fyOf(date) {
   const y = Number(date.slice(0, 4)), m = Number(date.slice(5, 7));
@@ -50,14 +55,14 @@ const fmtInr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
 // for 194Q. Labour (194C): you choose per bill, like old Purchase.
 // hadTds = an earlier bill of this supplier (same section) where TDS was deducted:
 // { bill_no, bill_date } — then every later bill must have TDS too.
-function tdsCalc({ kind, mode, pan, prior, amount, q, hadTds }) {
-  const section = KIND_SECTION[kind] || null;
+function tdsCalc({ kind, mode, pan, prior, amount, q, hadTds, date }) {
+  const section = sectionOf(kind, date);
   const base = { section, prior, amount, suggested: 0, rate: 0, reason: '', mode: mode || 'AUTO', required: false };
   if (!section || amount <= 0) return { ...base, reason: 'No TDS for this bill type.' };
   if (mode === 'NEVER') return { ...base, reason: 'Supplier is set to never deduct TDS.' };
   const r = RATES[section];
   const letter = pan && pan.length >= 4 ? pan[3].toUpperCase() : null;
-  const rate = letter && r.letters[letter] !== undefined ? r.letters[letter] : r.noPan;
+  const rate = letter ? (r.letters[letter] ?? r.any ?? r.noPan) : r.noPan;
   const who = letter ? `PAN letter ${letter}` : 'no PAN';
   const pct = (x) => Math.ceil((x * rate) / 100);
   if (mode === 'ALWAYS') return { ...base, rate, suggested: pct(amount), reason: `Always deduct: ${rate}% (${section}, ${who}).` };
@@ -171,7 +176,7 @@ function registerControl({ api, db, inTx, auditStmt, who, nowIso, clean, firms }
       const prior = await priorBasis(firm, partyId, kind, date, req.query.exclude);
       const q = await qContext(firm, date);
       const hadTds = await earlierTds(firm, partyId, kind, date, req.query.exclude);
-      res.json({ ...tdsCalc({ kind, mode: p.tds_mode, pan: p.pan, prior, amount, q, hadTds }), fy: fyOf(date).label });
+      res.json({ ...tdsCalc({ kind, mode: p.tds_mode, pan: p.pan, prior, amount, q, hadTds, date }), fy: fyOf(date).label });
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
 
@@ -264,7 +269,7 @@ function registerControl({ api, db, inTx, auditStmt, who, nowIso, clean, firms }
               ORDER BY b.bill_date, b.id`,
         args: [Number(req.query.firm), String(req.query.from || '0000'), String(req.query.to || '9999')],
       });
-      res.json(r.rows.map(x => ({ ...x, section: KIND_SECTION[x.kind] || '194C' })));
+      res.json(r.rows.map(x => ({ ...x, section: sectionOf(x.kind, x.bill_date) || '194C' })));
     } catch (e) { res.status(500).json({ error: e.message }); }
   });
   api.get('/reports/gst', async (req, res) => {
