@@ -351,11 +351,11 @@
   // ── No-GST expense bill photo: date + optional note + photos. No bill entry, no ledger. ──
   function addExpPhoto(done) {
     let saved = 0, poll = null, lastYm = '';
-    PP.modal(`<h2>No-GST bill photos</h2>
+    PP.modal(`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h2 style="margin:0">No-GST bill photos</h2><button type="button" class="btn sm" id="xpX" aria-label="Close" title="Close">✕</button></div>
       <p class="dim" style="margin:0 0 10px">Only the photo is kept. Each photo = one bill.</p>
       <div class="field"><label>Month</label><input class="input" type="month" id="xpMonth" value="${esc(today().slice(0, 7))}" /></div>
       <div class="field" style="margin-top:10px"><label>Note (optional)</label><input class="input" id="xpNote" maxlength="120" placeholder="Shop / what for" /></div>
-      <div class="field" style="margin-top:10px"><label>From this PC</label><input class="input" type="file" id="xpFiles" accept="image/*,application/pdf" multiple /></div>
+      <div class="field" style="margin-top:10px"><label>From this PC</label><div style="display:flex;align-items:center;gap:10px"><label class="btn sm" for="xpFiles">📁 Choose photos</label><span class="dim" id="xpPicked">No photos picked</span></div><input type="file" id="xpFiles" accept="image/*,application/pdf" multiple hidden /></div>
       <label class="mini-check" style="margin-top:6px;display:inline-flex"><input type="checkbox" id="xpOne" /> All these photos are one bill</label>
       <div style="margin-top:12px"><button type="button" class="btn sm" id="xpQr">📱 Phone: scan one QR for all bills</button></div>
       <div class="qr-box hidden" id="xpQrBox" style="margin-top:10px"><div id="xpQrCode"></div><div class="dim" style="margin-top:8px">Scan once, then take every bill photo. Each one saves here.</div></div>
@@ -371,6 +371,9 @@
       saved++; msg(`✓ ${saved} No-GST ${saved === 1 ? 'bill' : 'bills'} saved`);
     };
     $('#mNo').onclick = close;
+    $('#xpX').onclick = close;
+    const picked = () => { const n = $('#xpFiles').files.length; $('#xpPicked').textContent = n ? `${n} ${n === 1 ? 'photo' : 'photos'} picked` : 'No photos picked'; };
+    $('#xpFiles').onchange = picked;
     $('#mOk').onclick = async () => {
       const files = [...$('#xpFiles').files];
       if (!files.length) return msg('Pick the photos, or use the phone QR.');
@@ -385,7 +388,7 @@
           urls.push(d.url);
         }
         if ($('#xpOne').checked) await saveOne(urls); else for (const u of urls) await saveOne([u]);
-        $('#xpFiles').value = '';
+        $('#xpFiles').value = ''; picked();
       } catch (e) { msg('⚠ ' + e.message); }
       $('#mOk').disabled = false;
     };
