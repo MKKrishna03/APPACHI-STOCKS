@@ -24,11 +24,17 @@
     }
     if (/\.(xlsx|xls)$/i.test(name)) {
       await load(SHEETJS);
-      const wb = window.XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array' });
+      const wb = window.XLSX.read(new Uint8Array(await f.arrayBuffer()), { type: 'array', cellNF: true }); // cellNF: keep each cell's format so real dates can be spotted
       const sheets = {};
       for (const n of wb.SheetNames) {
         // only the sheets with bills (B2B, B2BA, B2B-CDNR, B2B-CDNRA) + the first one (has the period / GSTIN)
         if (!/B2B/i.test(n) && n !== wb.SheetNames[0]) continue;
+        // real Excel dates: write them as DD/MM/YYYY (SheetJS would give US m/d/yy, read back as day/month swapped)
+        const ws = wb.Sheets[n];
+        for (const k in ws) {
+          const c = ws[k];
+          if (k[0] !== '!' && c && c.t === 'n' && c.z && window.XLSX.SSF.is_date(c.z)) c.w = window.XLSX.SSF.format('dd/mm/yyyy', c.v);
+        }
         sheets[n] = window.XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: '', blankrows: false }).slice(0, 5000);
       }
       return { sheets };
