@@ -131,7 +131,7 @@
   };
 
   // ═══════════ Checker ═══════════
-  const cu = { tab: store.get('pp_chk_tab', 'no_bill'), hide: store.get('pp_chk_hide', true), metal: store.get('pp_chk_metal', '') };
+  const cu = { tab: store.get('pp_chk_tab', 'no_bill'), hide: store.get('pp_chk_hide', true), metal: store.get('pp_chk_metal', ''), bal: store.get('pp_chk_bal', '') };
   const TABS = {
     no_bill: { label: 'Payments without bill', entity: 'payment', hint: 'Paid 7+ days ago but no bill matched yet — collect the bill.' },
     open_issues: { label: 'Gold / Silver not received back', entity: 'issue', hint: 'Issue vouchers not yet closed by a labour bill — collect the labour bill and link these issues in it.' },
@@ -152,6 +152,7 @@
       <div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">${Object.entries(TABS).map(([k, t]) => `<a class="card stat tile ${cu.tab === k ? 'tile-on' : ''}" data-tab="${k}"><div class="stat-n" style="${pending(k) ? 'color:var(--bad)' : 'color:var(--ok)'}">${pending(k)}</div><div class="stat-l">${t.label}</div></a>`).join('')}</div>
       <div class="toolbar"><div class="dim" style="font-size:13px">${esc(TABS[cu.tab].hint)}</div><div class="spacer"></div>
         ${cu.tab === 'open_issues' ? `<select class="select" id="metalF" style="width:150px" title="Metal"><option value="">Gold + Silver</option><option value="GOLD" ${cu.metal === 'GOLD' ? 'selected' : ''}>Gold only</option><option value="SILVER" ${cu.metal === 'SILVER' ? 'selected' : ''}>Silver only</option></select>` : ''}
+        ${cu.tab === 'not_confirmed' ? `<select class="select" id="balF" style="width:150px" title="Balance"><option value="">All balances</option>${[['settled', 'Settled'], ['owe', 'We owe'], ['adv', 'Advance']].map(([v, l]) => `<option value="${v}" ${cu.bal === v ? 'selected' : ''}>${l}</option>`).join('')}</select>` : ''}
         ${pending(cu.tab) ? `<button type="button" class="btn sm" id="swipeGo" title="Check one by one — swipe right OK, left Fix">🃏 Swipe</button>` : ''}
         <label class="mini-check"><input type="checkbox" id="hideV" ${cu.hide ? 'checked' : ''}/> Hide verified</label></div>
       <div class="card table-wrap"><table class="grid" id="chkTable"></table></div>`;
@@ -159,7 +160,8 @@
     // supplier name → that supplier's ledger (the row itself opens the entry)
     const supLink = (x) => x.party_id ? `<a class="go plink" href="#/ledger/${x.party_id}">${esc(x.party_name)}</a>` : esc(x.party_name);
     const draw = () => {
-      const rows = d[cu.tab].filter(x => (!cu.hide || !x.check) && (cu.tab !== 'open_issues' || !cu.metal || x.metal === cu.metal));
+      const rows = d[cu.tab].filter(x => (!cu.hide || !x.check) && (cu.tab !== 'open_issues' || !cu.metal || x.metal === cu.metal)
+        && (cu.tab !== 'not_confirmed' || !cu.bal || cu.bal === (x.money > 0.005 ? 'owe' : x.money < -0.005 ? 'adv' : 'settled')));
       const vcell = (x) => `<td style="text-align:right;white-space:nowrap"><label class="mini-check" title="Mark as checked"><input type="checkbox" data-ver="${x.id}" ${x.check ? 'checked' : ''}/> ${x.check ? `<span class="dim">${esc(x.check.by_name || '')} · ${esc(fmtDate(x.check.at))}</span>` : 'Verified'}</label></td>`;
       const head = {
         no_bill: '<th>Paid on</th><th>Supplier</th><th style="text-align:right">Amount</th><th style="text-align:right">No bill for</th><th style="text-align:right">Days</th><th></th>',
@@ -208,6 +210,7 @@
     };
     view.onchange = async (e) => {
       if (e.target.id === 'metalF') { cu.metal = e.target.value; store.set('pp_chk_metal', cu.metal); draw(); return; }
+      if (e.target.id === 'balF') { cu.bal = e.target.value; store.set('pp_chk_bal', cu.bal); draw(); return; }
       if (e.target.id === 'hideV') { cu.hide = e.target.checked; store.set('pp_chk_hide', cu.hide); draw(); return; }
       const cb = e.target.closest('[data-ver]'); if (!cb) return;
       try { await api('/checks', { method: 'POST', body: { entity: TABS[cu.tab].entity, entity_id: cb.dataset.ver, checked: cb.checked } }); toast(cb.checked ? 'Marked verified.' : 'Verified tick removed.'); viewChecker(view); }
