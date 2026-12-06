@@ -2963,11 +2963,11 @@
     var seen = new Set(), list = [];
     outRows().forEach(function (o) { if (!seen.has(o.p)) { seen.add(o.p); list.push(o.p); } });
     if (!list.length) return toast('Nothing to export for the current filter.', 'error');
-    var aoa = [['Product Group', 'Product', 'In stock']], tot = 0;
-    list.forEach(function (p) { aoa.push([p.group, nm(p.key), p.stock.length]); tot += p.stock.length; });
-    aoa.push(['Total', list.length + (list.length === 1 ? ' product' : ' products'), tot]);
+    var aoa = [['Product Group', 'Product', 'Product Code', 'In stock']], tot = 0;
+    list.forEach(function (p) { aoa.push([p.group, nm(p.key), codesOf(p), p.stock.length]); tot += p.stock.length; });
+    aoa.push(['Total', list.length + (list.length === 1 ? ' product' : ' products'), '', tot]);
     var ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 28 }, { wch: 48 }, { wch: 10 }];
+    ws['!cols'] = [{ wch: 28 }, { wch: 48 }, { wch: 20 }, { wch: 10 }];
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Stock ' + counter);
     XLSX.writeFile(wb, 'Stock-count-' + counter + '-' + C.dateStamp() + '.xlsx');
