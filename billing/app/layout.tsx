@@ -1,27 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import Script from "next/script";
-import { Geist, Geist_Mono, Playfair_Display } from "next/font/google";
 import RateBoard from "@/components/RateBoard";
 import Sidebar from "@/components/Sidebar";
 import StaffIdentityCapture from "@/components/StaffIdentityCapture";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-const playfair = Playfair_Display({
-  variable: "--font-playfair",
-  subsets: ["latin"],
-  weight: ["600", "700"],
-});
+// Fonts load in the browser (not downloaded at build time — that broke Render builds)
+const FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Geist:wght@100..900&family=Geist+Mono:wght@100..900&family=Playfair+Display:wght@600;700&display=swap";
 
 export const metadata: Metadata = {
   title: "Appachi Jewellery",
@@ -42,8 +29,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
+        <link rel="stylesheet" href={FONTS_URL} />
+      </head>
       <body className="min-h-full flex flex-col">
         <StaffIdentityCapture />
         {/* Desktop 30-minute idle sign-out (served by the Stocks app, outside basePath) */}
