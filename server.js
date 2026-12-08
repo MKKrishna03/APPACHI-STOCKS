@@ -6747,31 +6747,15 @@ app.put('/api/assignment/:date/:stock_id', requireAuth, async (req, res) => {
     if (dayErr) return res.status(400).json({ error: dayErr });
   }
   try {
-    // This endpoint saves one stock at a time and has no visibility into what's
-    // already saved for other stocks that date — without this check the same
-    // person could be saved into two time-overlapping stocks (e.g. Chain Stock
-    // + Drops Stock, both at 1700) with nothing to catch it.
+    // Other stocks saved for this date — used only for the STOCK_CONFLICTS check.
     const otherRes = await db.execute({
       sql: 'SELECT stock_id, emp_alias FROM assignment WHERE date = ? AND stock_id != ?',
       args: [date, stock_id],
     });
-    const occupiedTimes = {}; // alias -> Set<slot>
-    const occupiedWith  = {}; // alias -> [stock label]
-    otherRes.rows.forEach(r => {
-      const m = STOCK_META[r.stock_id];
-      if (!m) return;
-      if (!occupiedTimes[r.emp_alias]) { occupiedTimes[r.emp_alias] = new Set(); occupiedWith[r.emp_alias] = []; }
-      m.timing.forEach(t => { if (t !== 'any') occupiedTimes[r.emp_alias].add(t); });
-      occupiedWith[r.emp_alias].push(STOCK_CATEGORIES.find(c => c.id === r.stock_id)?.label || r.stock_id);
-    });
 
+    // Time-slot clashes are NOT blocked here — owner saves go through directly,
+    // same as claims and swaps (which never reject on timing).
     for (const alias of aliases.filter(Boolean)) {
-      const occ = occupiedTimes[alias];
-      if (occ && meta.timing.some(t => t !== 'any' && occ.has(t))) {
-        return res.status(409).json({
-          error: `${alias} is already booked into a conflicting stock today (${occupiedWith[alias].join(', ')}) — pick someone else.`,
-        });
-      }
       if (STOCK_CONFLICTS[stock_id]?.size) {
         const conflictStock = otherRes.rows.find(r => r.emp_alias === alias && STOCK_CONFLICTS[stock_id].has(r.stock_id));
         if (conflictStock) {
