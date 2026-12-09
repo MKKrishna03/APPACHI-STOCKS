@@ -57,6 +57,9 @@
   .cat-item:hover { background: var(--panel-elev); color: var(--text); }
   .cat-item.active { background: rgba(212,175,55,0.1); color: var(--accent); font-weight: 600; border-left-color: var(--accent); padding-left: 10px; }
   .cat-item.inactive-stock { opacity: 0.4; }
+  .cat-item-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .cat-count { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--panel-elev); color: var(--text-dim); border: 1px solid rgba(212,175,55,0.25); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cat-item.active .cat-count { color: var(--accent); border-color: var(--accent); }
   .cat-item.inactive-stock .cat-item-label { text-decoration: line-through; }
   /* Gents-only badge on nav item */
   .gents-badge { font-size: 9px; background: rgba(91,155,213,0.15); color: #5b9bd5; padding: 1px 5px; border-radius: 3px; margin-left: 4px; vertical-align: middle; font-weight: 600; }
@@ -363,6 +366,8 @@ let CATEGORIES = [];
 let currentCat = null;
 let allEmployees = [];
 let isOwner = false;
+// stock_id → number of staff linked to it (the pool auto-assign picks from)
+let STAFF_LINKED = {};
 
 /* ═══════════════════════════════════════════════════════════════════════
    CATEGORY NAV
@@ -391,9 +396,13 @@ function renderCatNav() {
            title="${c.is_active === false ? 'Activate' : 'Deactivate'}"
            onclick="event.stopPropagation();toggleStockActive('${c.id}')"></button>`
       : '';
+    // Staff count for assigning: how many get assigned each time / how many are linked
+    const linked = STAFF_LINKED[c.id] || 0;
+    const staffCount = `<span class="cat-count" title="Assigns ${c.slots} of the ${linked} staff linked to this stock">${c.slots}/${linked}</span>`;
     html += `<div class="cat-item${currentCat === c.id ? ' active' : ''}${inactiveCls}"
                onclick="selectCat('${c.id}')">
-               <span class="cat-item-label">${c.label}${gentsBadge}</span>${toggleBtn}
+               <span class="cat-item-label">${c.label}${gentsBadge}</span>
+               <span class="cat-item-right">${staffCount}${toggleBtn}</span>
              </div>`;
   };
 
@@ -467,6 +476,8 @@ async function loadAssignments() {
     // Fetch assigned aliases for this stock
     const res     = await fetch(`/api/assignments/stock/${currentCat}`);
     const assigned = new Set(await res.json());
+    STAFF_LINKED[currentCat] = assigned.size;
+    renderCatNav();
 
     // Filter employees: GENTS stocks → males only; others → all staff (excluding OTHERS type)
     const eligible = allEmployees.filter(e => {
@@ -482,7 +493,7 @@ async function loadAssignments() {
 
     document.getElementById('topBadge').textContent = `${na} assigned · ${nu} not linked`;
     document.getElementById('stockSubtitle').innerHTML =
-      `<span class="n-assigned">${na} assigned</span>&nbsp;&nbsp;·&nbsp;&nbsp;<span class="n-unlinked">${nu} not linked</span>`;
+      `<span class="n-needed">${cat.slots} staff assigned each time</span>&nbsp;&nbsp;·&nbsp;&nbsp;<span class="n-assigned">${na} assigned</span>&nbsp;&nbsp;·&nbsp;&nbsp;<span class="n-unlinked">${nu} not linked</span>`;
 
     renderAssignments(assignedEmps, unlinkedEmps);
   } catch (e) {
@@ -829,6 +840,7 @@ async function submitEditStock() {
     document.getElementById('stockTitle').textContent = d.label;
     document.getElementById('gentsNotice').style.display = isGents ? 'inline-flex' : 'none';
     renderCatNav();
+    loadAssignments(); // refresh the "N staff assigned each time" line
     toast(`✅ ${d.label} updated`);
   } catch (e) {
     errEl.textContent = 'Network error. Please try again.';
@@ -841,14 +853,17 @@ async function submitEditStock() {
 ═══════════════════════════════════════════════════════════════════════ */
 (async function init() {
   try {
-    const [empRes, catsRes, meRes] = await Promise.all([
+    const [empRes, catsRes, meRes, byStockRes] = await Promise.all([
       fetch('/api/employees'),
       fetch('/api/stock-categories'),
       fetch('/api/me'),
+      fetch('/api/assignments/all-by-stock'),
     ]);
     allEmployees = await empRes.json();
     const cats   = await catsRes.json();
     const me     = await meRes.json().catch(() => ({}));
+    const byStock = await byStockRes.json().catch(() => ({}));
+    Object.entries(byStock || {}).forEach(([sid, list]) => { STAFF_LINKED[sid] = (list || []).length; });
 
     CATEGORIES = cats.map(c => ({
       id:        c.id,

@@ -725,9 +725,16 @@ const MIN_REPEAT_GAP_DAYS = 3;
 // on someone who'd done it only 4 days earlier. A full cycle is
 // poolSize ÷ slotsPerDay days; we require at least this fraction of it,
 // since real gaps naturally drift a little short of the ideal cycle.
+// A stock that only runs on some weekdays (STOCK_META.days, e.g. COUNTER
+// CLEANING on Thursdays) turns over once per run day, not once per calendar
+// day, so its cycle is stretched by 7 ÷ run-days-per-week. Without that, a
+// 26-person, 10-slot weekly stock got a 3-day gap and last week's doers
+// always counted as "due" again — the same staff landed on it every week.
 const CYCLE_GAP_FRACTION = 0.75;
-function cycleGapDays(poolSize, slots) {
-  return Math.max(MIN_REPEAT_GAP_DAYS, Math.floor((poolSize / Math.max(1, slots)) * CYCLE_GAP_FRACTION));
+function cycleGapDays(poolSize, slots, sid) {
+  const runDays = STOCK_META[sid]?.days?.length || 7;
+  return Math.max(MIN_REPEAT_GAP_DAYS,
+    Math.floor((poolSize / Math.max(1, slots)) * (7 / runDays) * CYCLE_GAP_FRACTION));
 }
 
 // Full-rotation rule exception (owner's "Balanced" choice): a stock may pass
@@ -6204,7 +6211,7 @@ app.get('/api/auto-assign', async (req, res) => {
       // due (waited at least cycleGapDays for this stock, or never done it).
       // If the next person isn't due yet, the capped person keeps it as an
       // extra — so the cap never cascades down to someone who did it recently.
-      const gapNeed  = cycleGapDays(allEligible.length, count);
+      const gapNeed  = cycleGapDays(allEligible.length, count, sid);
       const isDue    = a => !empDates[a] || Math.round((targetDay - new Date(empDates[a] + 'T12:00:00')) / 86400000) >= gapNeed;
       const timeFree = a => !meta.timing.some(t => t !== 'any' && (usedTimes[a] || new Set()).has(t));
       const capWait  = []; // capped people passed over, in rotation order
@@ -6404,7 +6411,7 @@ app.get('/api/auto-assign', async (req, res) => {
             // it to the next in line under the plain MIN_REPEAT_GAP_DAYS bar —
             // the oldest-first sort below already makes that the fairest pick.
             const overloadedHard = (dailyCount[alias] || 0) >= QUEUE_JUMP_MIN_LOAD;
-            const gapDays        = overloadedHard ? MIN_REPEAT_GAP_DAYS : cycleGapDays(poolBase.length, ENTRY_COUNTS[sid] || 1);
+            const gapDays        = overloadedHard ? MIN_REPEAT_GAP_DAYS : cycleGapDays(poolBase.length, ENTRY_COUNTS[sid] || 1, sid);
             const gapCutoff      = shiftDateStr(date, -gapDays);
             const yesterdaySet   = prevDay[sid] || new Set();
             const pool = poolBase.filter(a => {
@@ -6573,7 +6580,7 @@ app.get('/api/auto-assign', async (req, res) => {
           if (!lastDone) return Infinity;
           const daysSince = Math.round((targetDay - new Date(lastDone + 'T12:00:00')) / 86400000);
           const poolSize = (byStock[sid] || []).filter(a => onLeaveMap.get(a) !== 'FULL' && !rewardExclSet.has(a)).length;
-          return daysSince / cycleGapDays(poolSize, ENTRY_COUNTS[sid] || 1);
+          return daysSince / cycleGapDays(poolSize, ENTRY_COUNTS[sid] || 1, sid);
         };
         // Try the stocks she's furthest through the rotation for first. Which
         // ones she may actually take is decided by the full-rotation donor
