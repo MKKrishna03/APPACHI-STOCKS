@@ -1151,12 +1151,24 @@
   // With a group chosen, the ticked products are the list (unticking one removes it, even the last one)
   function inProduct(p) { return fProduct.has(p.key) || (!fProduct.size && !fGroup.size); }
   function inOrder(o) { return !fOrder.size || fOrder.has(orderState(o)); }
-  // Search box: every word typed must appear in the product group or product name
+  // Search box: phrase first — the words typed, in that order, side by side
+  // ("DOUBLE PATTAI" finds only DOUBLE PATTAI…, not SINGLE PATTAI KUSHBOO-DOUBLE).
+  // If no product in this counter has that phrase, fall back to any order:
+  // every word typed must appear somewhere in the product group or name.
   var fSearch = '';
+  function searchHay(p) { return (p.group + ' ' + p.key).toUpperCase().replace(/\s+/g, ' '); }
+  var phraseCache = { q: null, products: null, phrase: false };
+  function searchByPhrase() {
+    if (phraseCache.q !== fSearch || phraseCache.products !== products) {
+      phraseCache = { q: fSearch, products: products, phrase: Object.keys(products).some(function (k) { return searchHay(products[k]).indexOf(fSearch) !== -1; }) };
+    }
+    return phraseCache.phrase;
+  }
   function inSearch(p) {
     if (!fSearch) return true;
-    var hay = (p.group + ' ' + p.key).toUpperCase();
-    return fSearch.split(/\s+/).every(function (w) { return hay.indexOf(w) !== -1; });
+    var hay = searchHay(p);
+    if (searchByPhrase()) return hay.indexOf(fSearch) !== -1;
+    return fSearch.split(' ').every(function (w) { return hay.indexOf(w) !== -1; });
   }
   function inScope(p) { return inGroup(p) && inSup(p) && inProduct(p) && inSearch(p); }
   // Rows after the toolbar filters (products with no target range included as `none` rows)
@@ -1605,7 +1617,7 @@
   function setSearch(v) {
     clearTimeout(searchT);   // a typed search still waiting must not come back after this
     $('searchQ').value = v || '';
-    fSearch = String(v || '').trim().toUpperCase();
+    fSearch = String(v || '').trim().toUpperCase().replace(/\s+/g, ' ');
   }
   // Table headings sit right under the sticky filter bar — keep its height in --tb-h
   (function () {
@@ -2122,9 +2134,10 @@
       (c[0] ? '<span class="chg-sold">−' + fmtInt(c[0]) + ' sold</span>' : '') +
       (c[2] ? '<span class="chg-new">+' + fmtInt(c[2]) + ' new</span>' : '') + '</div>';
   }
-  // Search words marked in the product name
+  // Search marked in the product name: the whole phrase when phrase search
+  // matched, otherwise each word wherever it appears
   function hlName(s) {
-    var words = fSearch ? fSearch.split(/\s+/).filter(Boolean) : [];
+    var words = !fSearch ? [] : searchByPhrase() ? [fSearch] : fSearch.split(' ').filter(Boolean);
     if (!words.length) return esc(s);
     var re = new RegExp('(' + words.map(function (w) { return w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')', 'gi');
     return String(s).split(re).map(function (part, i) { return i % 2 ? '<mark class="hl">' + esc(part) + '</mark>' : esc(part); }).join('');
