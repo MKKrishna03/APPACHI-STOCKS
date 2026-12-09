@@ -62,7 +62,9 @@
   /* list rows */
   .item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
   .item:first-child { border-top: 0; }
-  .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; flex: none; background: var(--panel-elev); }
+  #page .item [data-del], #page .item [data-ldelrec], #page .item [data-ldelp] { display: none; }   /* swipe left to delete */
+  #page .item { transition: transform .18s; touch-action: pan-y; }
+  .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--panel-elev); color: var(--text); }
   .ic.in { background: rgba(46,204,113,.14); } .ic.out { background: rgba(255,93,93,.12); } .ic.save { background: rgba(212,175,55,.15); }
   .item .main { flex: 1; min-width: 0; }
   .item .t { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -120,7 +122,7 @@
   /* DUES: category buttons, coming-up strip, due tiles */
   .cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .cat { text-align: left; border: 1.5px solid var(--border); background: var(--panel); color: var(--text); border-radius: 18px; padding: 12px 14px; cursor: pointer; display: grid; grid-template-columns: 40px 1fr; gap: 0 10px; align-items: center; font-family: inherit; }
-  .cat .ci { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; background: var(--panel-elev); display: grid; place-items: center; font-size: 20px; }
+  .cat .ci { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; background: var(--panel-elev); display: grid; place-items: center; color: var(--accent); }
   .cat .cn { font-size: 13px; font-weight: 800; color: var(--text-dim); }
   .cat .cv { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .cat .cs { grid-column: 1 / -1; font-size: 12px; color: var(--text-dim); margin-top: 6px; }
@@ -147,6 +149,27 @@
   .tag.soon { background: rgba(230,162,60,.16); color: #e6a23c; }
   .pay { height: 30px; padding: 0 12px; border-radius: 999px; border: 0; background: linear-gradient(135deg, #d4af37, #9c7c1a); color: #0d1117; font-weight: 800; font-size: 12.5px; cursor: pointer; }
   .due.paid { opacity: .72; }
+  .dlist { border: 1px solid var(--border); background: var(--panel); border-radius: 18px; overflow: hidden; }
+  .flbl { font-size: 11px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-dim); margin: 10px 0 2px; }
+  .drow { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; }
+  .drow + .drow { border-top: 1px solid var(--border); }
+  .drow .dd { flex: none; width: 46px; text-align: center; border-radius: 12px; background: var(--panel-elev); padding: 6px 0; }
+  .drow .dd b { display: block; font-size: 18px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .drow .dd span { font-size: 10.5px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .04em; }
+  .drow .dm { flex: 1; min-width: 0; }
+  .drow .dn { font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .drow .df { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .drow .dr { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
+  .drow .da { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .drow.paid { opacity: .6; }
+  .drow.paid .da { color: var(--text-dim); }
+  .drow.late .dd { background: rgba(255,93,93,.14); }
+  .drow.late .dd b, .drow.late .dd span, .drow.late .da { color: var(--down, #ff5d5d); }
+  .drow.today .dd { background: linear-gradient(135deg, #f3d77a, #b8941f); }
+  .drow.today .dd b, .drow.today .dd span { color: #0d1117; }
+  .drow.today .dd span { font-size: 0; }
+  .drow.today .dd span::after { content: 'TODAY'; font-size: 9.5px; }
+  .drow .tag.ok { background: rgba(212,175,55,.16); color: #b8941f; }
   .due.paid .da { color: var(--up, #2ecc71); }
   .danger { width: 100%; height: 46px; border-radius: 14px; border: 1px solid var(--down, #ff5d5d); background: none; color: var(--down, #ff5d5d); font-weight: 800; font-size: 14px; margin-top: 14px; cursor: pointer; }
   /* lend & borrow */
@@ -214,13 +237,13 @@
   <main class="page" id="page"><div class="loading">Loading…</div></main>
 </div>
 
-<nav class="tabs">
-  <button class="tab" data-tab="home"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
+<nav class="tabs" style="grid-template-columns:1fr 64px 1fr">
+  <button class="tab" data-tab="home" style="display:none"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button class="tab" data-tab="entries"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Entries</button>
   <button class="fab" id="fab" aria-label="Add"><svg width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="tab" data-tab="emi"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>DUES</button>
-  <button class="tab" data-tab="savings"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></svg>Savings</button>
-  <button class="tab" data-tab="reminders"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Reminders</button>
+  <button class="tab" data-tab="savings" style="display:none"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v3M3 5v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-3"/><path d="M21 12h-4a2 2 0 0 0 0 4h4z"/></svg>Savings</button>
+  <button class="tab" data-tab="reminders" style="display:none"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Reminders</button>
 </nav>
 
 <div class="shade" id="shade"></div>
@@ -245,14 +268,14 @@
     EXPENSE: ['Drinks', 'Food', 'Cinema', 'Bills', 'Shopping', 'Medical', 'Family', 'Travel', 'Other'],
     INCOME: ['Bonus', 'Interest', 'Gift', 'Side work', 'Other'],
   };
-  var ICON = { Drinks: '🍺', Cinema: '🎬', Food: '🍽️', Fuel: '⛽', Rent: '🏠', Bills: '🧾', Shopping: '🛍️', Medical: '💊', Family: '👨‍👩‍👧', Travel: '🚌', EMI: '🏦', Bonus: '🎁', Interest: '📈', Gift: '🎀', 'Side work': '💼' };
-  var iconOf = function (e) { return ICON[e.category] || (e.type === 'SAVING' ? '🪙' : e.type === 'INCOME' ? '💰' : '💸'); };
+  var ICON = {"Drinks":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M8 2h8l-1 9a3 3 0 0 1-6 0z\"/><path d=\"M12 14v7M8 21h8\"/></svg>","Cinema":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4\"/></svg>","Food":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M5 2v8a2 2 0 0 0 4 0V2M7 10v12M17 2c-2 0-3 2-3 5v5h3v10\"/></svg>","Fuel":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M4 10h10M14 8l3 2v8a1.5 1.5 0 0 0 3 0V9l-3-3\"/></svg>","Rent":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M3 11 12 4l9 7M5 10v10h14V10\"/><path d=\"M10 20v-5h4v5\"/></svg>","Bills":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 8h6M9 12h6\"/></svg>","Shopping":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M6 7h12l-1 14H7z\"/><path d=\"M9 7a3 3 0 0 1 6 0\"/></svg>","Medical":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"4\"/><path d=\"M12 8v8M8 12h8\"/></svg>","Family":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><circle cx=\"9\" cy=\"8\" r=\"3\"/><path d=\"M3 20a6 6 0 0 1 12 0\"/><circle cx=\"17\" cy=\"9\" r=\"2.5\"/><path d=\"M16 14a5 5 0 0 1 5 5\"/></svg>","Travel":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"4\" y=\"3\" width=\"16\" height=\"14\" rx=\"2\"/><path d=\"M4 11h16M8 21v-4M16 21v-4\"/></svg>","EMI":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z\"/></svg>","Bonus":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\"/><path d=\"M5 12v9h14v-9M12 8v13M12 8c-2-4-6-3-5 0M12 8c2-4 6-3 5 0\"/></svg>","Interest":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M3 17l6-6 4 4 8-8M15 7h6v6\"/></svg>","Gift":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"3\" y=\"8\" width=\"18\" height=\"4\"/><path d=\"M5 12v9h14v-9M12 8v13M12 8c-2-4-6-3-5 0M12 8c2-4 6-3 5 0\"/></svg>","Side work":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"3\" y=\"7\" width=\"18\" height=\"13\" rx=\"2\"/><path d=\"M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18\"/></svg>"};
+  var TICON = {"SAVING":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><circle cx=\"12\" cy=\"12\" r=\"8\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/></svg>","INCOME":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M12 4v13M6 11l6 6 6-6M5 20h14\"/></svg>","EXPENSE":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M12 20V7M6 13l6-6 6 6M5 4h14\"/></svg>"};
+  var iconOf = function (e) { return ICON[e.category] || TICON[e.type] || TICON.EXPENSE; };
   // the month picked is the INCOME month; it pays the next month (Nov income → Dec EMIs + spending)
   var incomeNow = function () { return shift(localToday().slice(0, 7), -1); };
   var month = incomeNow(), D = null;
   var payLbl = function () { return MN[+shift(month, 1).slice(5, 7) - 1]; };
-  var tab = 'home'; try { tab = localStorage.getItem('mm_tab') || 'home'; } catch (e) {}
-  if (tab === 'lend') tab = 'home';
+  var tab = 'emi'; try { if (localStorage.getItem('mm_tab') === 'entries') tab = 'entries'; } catch (e) {}   // only DUES + Entries are kept
   var form = { type: 'EXPENSE', category: '', goal_id: '' };
 
   function api(path, opts) {
@@ -260,7 +283,14 @@
     return fetch(API + path, { method: opts.method || 'GET', credentials: 'same-origin', headers: opts.body ? { 'Content-Type': 'application/json' } : undefined, body: opts.body ? JSON.stringify(opts.body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'Error ' + r.status); return d; }); });
   }
-  var tt; function toast(m) { var t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+  var tt; function toast(m) { var t = $('#toast'); t.style.pointerEvents = ''; t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { t.classList.remove('show'); }, 1800); }
+  // toast with an Undo button for 5 seconds
+  function toastUndo(m, fn) {
+    var t = $('#toast'); t.innerHTML = esc(m) + ' <button style="margin-left:10px;border:0;background:none;color:#d4af37;font-weight:800;font-size:14px;cursor:pointer">UNDO</button>';
+    t.style.pointerEvents = 'auto'; t.classList.add('show'); clearTimeout(tt);
+    t.querySelector('button').onclick = function () { clearTimeout(tt); t.classList.remove('show'); t.style.pointerEvents = ''; fn(); };
+    tt = setTimeout(function () { t.classList.remove('show'); t.style.pointerEvents = ''; }, 5000);
+  }
 
   function load() {
     $('#mLabel').textContent = MN[+month.slice(5, 7) - 1] + ' → ' + payLbl();
@@ -289,12 +319,12 @@
     var cls = e.type === 'INCOME' ? 'in' : e.type === 'EXPENSE' ? 'out' : 'save';
     var goal = e.goal_id ? (D.goals.find(function (g) { return g.id === e.goal_id; }) || {}).name : '';
     return '<div class="item"><div class="ic ' + cls + '">' + iconOf(e) + '</div><div class="main"><div class="t">' + esc(e.category || goal || { INCOME: 'Income', EXPENSE: 'Expense', SAVING: 'Saving' }[e.type]) + '</div>' +
-      '<div class="s">' + esc(e.note || (e.type === 'SAVING' ? 'Saving' + (goal ? ' · ' + goal : '') : dayLabel(e.date))) + '</div></div>' +
+      '<div class="s">' + esc(dayLabel(e.date) + (e.note ? ' · ' + e.note : e.type === 'SAVING' && goal ? ' · ' + goal : '')) + '</div></div>' +
       '<div class="a ' + cls + '">' + (e.type === 'INCOME' ? '+' : '−') + rs(e.amount) + '</div><button class="x" data-edit="' + e.id + '" aria-label="Edit" style="color:var(--accent);font-size:16px">✎</button><button class="x" data-del="' + e.id + '" aria-label="Delete">×</button></div>';
   }
 
   // ── Money plan: what goes where on salary day, dues by account, one cash withdrawal kept at home, savings ──
-  var ACC = { CUB: { ic: '🏦', name: 'CUB salary' }, MOM: { ic: '🔒', name: "Mom's account" }, LITE: { ic: '⚡', name: 'UPI Lite' }, CASH: { ic: '💵', name: 'Cash' } };
+  var ACC = { CUB: { ic: "<svg width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z\"/></svg>", name: 'CUB salary' }, MOM: { ic: "<svg width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/></svg>", name: "Mom's account" }, LITE: { ic: "<svg width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><path d=\"M13 2 4 14h7l-1 8 9-12h-7z\"/></svg>", name: 'UPI Lite' }, CASH: { ic: "<svg width=\"15\" height=\"15\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\" style=\"vertical-align:middle\"><rect x=\"2\" y=\"6\" width=\"20\" height=\"12\" rx=\"2\"/><circle cx=\"12\" cy=\"12\" r=\"2.5\"/></svg>", name: 'Cash' } };
   var ledgerOpen = null;
   var rs2 = function (n) { return rs(n); };   // money always shown without decimals
   function ledgerHtml(k) {
@@ -332,6 +362,100 @@
       '<div class="item"><div class="main"><div class="t" style="color:var(--accent)">Total</div></div><div class="a" style="color:var(--accent)">' + rs(tot) + '</div></div></div>';
     sh.classList.add('open'); $('#shade').classList.add('open');
     $('#spClose').onclick = closeSheet;
+  }
+  function openEditDue(id) {
+    var l = ((D.loans && D.loans.list) || []).find(function (x) { return x.id === id; }); if (!l) return;
+    dueOpen = null; lendOpen = null; ledgerOpen = null; lendSumOpen = null;
+    var cat = l.category, sh = $('#sheet');
+    var lbl = function (t, inner) { return '<label style="font-size:12px;color:var(--text-dim);font-weight:700">' + t + inner + '</label>'; };
+    var draw = function () {
+      var g = function (k, d) { var e = $('#' + k); return e ? e.value : d; };
+      var keep = { a: g('eAmt', l.next ? l.next.amount : l.emi), n: g('eName', l.name), d: g('eDay', l.due_day || '') };
+      sh.innerHTML = '<div class="grab"></div><div style="text-align:center;font-weight:800;font-size:16px">Edit due</div>' +
+        '<div class="amtbox"><span>₹</span><input id="eAmt" type="number" inputmode="decimal" min="0" value="' + esc(keep.a) + '"></div>' +
+        '<input id="eName" placeholder="Name" value="' + esc(keep.n) + '">' +
+        '<div class="chips">' + ['EMI', 'Home', 'Recharge', 'Insurance'].map(function (c) { return '<button class="chip' + (cat === c ? ' on' : '') + '" data-ecat="' + c + '">' + c + '</button>'; }).join('') + '</div>' +
+        lbl('Due day', '<input id="eDay" type="number" inputmode="numeric" min="1" max="31" value="' + esc(keep.d) + '">') +
+        '<button class="gold" id="eSave">Save</button><div class="err" id="eErr"></div>';
+      $$('#sheet [data-ecat]').forEach(function (c) { c.onclick = function () { cat = c.dataset.ecat; draw(); }; });
+      $('#eSave').onclick = function () {
+        $('#eSave').disabled = true;
+        api('/loans/' + l.id, { method: 'PUT', body: { name: $('#eName').value, amount: $('#eAmt').value, due_day: $('#eDay').value, category: cat } })
+          .then(function () { closeSheet(); toast('Saved'); load(); }).catch(function (er) { $('#eErr').textContent = er.message; $('#eSave').disabled = false; });
+      };
+    };
+    draw();
+    sh.classList.add('open'); $('#shade').classList.add('open');
+  }
+  function openPayForm(rowId, name, amt) {
+    dueOpen = null; lendOpen = null; ledgerOpen = null; lendSumOpen = null;
+    var mode = 'Cash', nxt = 'plan', sh = $('#sheet');
+    var loan = ((D.loans && D.loans.list) || []).find(function (l) { return l.rows.some(function (r) { return String(r.id) === String(rowId); }); }) || { rows: [] };
+    var cur = loan.rows.filter(function (r) { return String(r.id) === String(rowId); })[0] || {};
+    var planned = loan.rows.filter(function (r) { return !r.paid && r.n > cur.n; })[0];
+    var addDays = function (ds, n) { var d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    var lbl = function (t, inner) { return '<label style="font-size:12px;color:var(--text-dim);font-weight:700">' + t + inner + '</label>'; };
+    var draw = function () {
+      var g = function (k, d) { var e = $('#' + k); return e ? e.value : d; };
+      var keep = { d: g('pDate', localToday()), a: g('pAmt', amt), n: g('pDays', loan.every_days || 30), x: g('pNext', '') };
+      var nextDate = nxt === 'days' ? addDays(keep.d, Number(keep.n) || 0) : nxt === 'date' ? keep.x : planned ? planned.due_date : '';
+      sh.innerHTML = '<div class="grab"></div><div style="text-align:center;font-weight:800;font-size:16px">' + esc(name) + '</div>' +
+        '<div class="amtbox"><span>₹</span><input id="pAmt" type="number" inputmode="decimal" min="0" value="' + esc(keep.a) + '"></div>' +
+        lbl('Paid on', '<input id="pDate" type="date" value="' + esc(keep.d) + '">') +
+        '<div class="chips">' + ['Cash', 'UPI', 'Bank', 'UPI Lite'].map(function (m) { return '<button class="chip' + (mode === m ? ' on' : '') + '" data-pmode="' + m + '">' + m + '</button>'; }).join('') + '</div>' +
+        '<div style="font-size:12px;color:var(--text-dim);font-weight:700;margin-top:10px">Next payment</div>' +
+        '<div class="chips">' + [['plan', 'As planned'], ['days', '+ Days'], ['date', 'Pick date']].map(function (o) { return '<button class="chip' + (nxt === o[0] ? ' on' : '') + '" data-pnext="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</div>' +
+        (nxt === 'days' ? '<div class="chips">' + [28, 30, 56, 84].map(function (d) { return '<button class="chip' + (Number(keep.n) === d ? ' on' : '') + '" data-pdays="' + d + '">' + d + ' days</button>'; }).join('') + '</div>' +
+          lbl('Days after paid date', '<input id="pDays" type="number" inputmode="numeric" min="1" value="' + esc(keep.n) + '">') : '') +
+        (nxt === 'date' ? lbl('Next due on', '<input id="pNext" type="date" value="' + esc(keep.x) + '">') : '') +
+        '<div style="font-size:13px;font-weight:800;text-align:center;margin-top:8px" id="pNextLbl">' + (nextDate ? 'Next due ' + dmy(nextDate) : '') + '</div>' +
+        '<button class="gold" id="pSave">Paid</button><div class="err" id="pErr"></div>';
+      $$('#sheet [data-pmode]').forEach(function (c) { c.onclick = function () { mode = c.dataset.pmode; draw(); }; });
+      $$('#sheet [data-pnext]').forEach(function (c) { c.onclick = function () { nxt = c.dataset.pnext; draw(); }; });
+      $$('#sheet [data-pdays]').forEach(function (c) { c.onclick = function () { $('#pDays').value = c.dataset.pdays; draw(); }; });
+      ['pDays', 'pNext', 'pDate'].forEach(function (k) { var e = $('#' + k); if (e) e.onchange = draw; });
+      $('#pSave').onclick = function () {
+        var body = { paid: true, paid_date: $('#pDate').value, mode: mode };
+        if (Number($('#pAmt').value) !== Number(amt)) body.amount = $('#pAmt').value;
+        if (nxt === 'days') body.next_date = addDays($('#pDate').value || localToday(), Number($('#pDays').value) || 0);
+        if (nxt === 'date') { if (!$('#pNext').value) { $('#pErr').textContent = 'Pick the next date.'; return; } body.next_date = $('#pNext').value; }
+        $('#pSave').disabled = true;
+        api('/loan-rows/' + rowId, { method: 'POST', body: body })
+          .then(function () { closeSheet(); toast('Paid ✓'); load(); }).catch(function (er) { $('#pErr').textContent = er.message; $('#pSave').disabled = false; });
+      };
+    };
+    draw();
+    sh.classList.add('open'); $('#shade').classList.add('open');
+  }
+  function openDueForm() {
+    dueOpen = null; lendOpen = null; ledgerOpen = null; lendSumOpen = null;
+    var cat = duesCat || 'EMI', rep = false, sh = $('#sheet');
+    var lbl = function (t, inner) { return '<label style="font-size:12px;color:var(--text-dim);font-weight:700">' + t + inner + '</label>'; };
+    var draw = function () {
+      var g = function (id, d) { var e = $('#' + id); return e ? e.value : d; };
+      var keep = { a: g('nAmt', ''), n: g('nName', ''), d: g('nDay', ''), m: g('nMonths', ''), e: g('nEvery', '1'), s: g('nStart', payMonth()) };
+      sh.innerHTML = '<div class="grab"></div><div style="text-align:center;font-weight:800;font-size:16px">Add due</div>' +
+        '<div class="amtbox"><span>₹</span><input id="nAmt" type="number" inputmode="decimal" min="0" placeholder="0" value="' + esc(keep.a) + '"></div>' +
+        '<input id="nName" placeholder="Name" value="' + esc(keep.n) + '">' +
+        '<div class="chips">' + ['EMI', 'Home', 'Recharge', 'Insurance'].map(function (c) { return '<button class="chip' + (cat === c ? ' on' : '') + '" data-ncat="' + c + '">' + c + '</button>'; }).join('') + '</div>' +
+        '<div class="chips"><button class="chip' + (!rep ? ' on' : '') + '" data-nrep="0">Fixed months</button><button class="chip' + (rep ? ' on' : '') + '" data-nrep="1">Repeats</button></div>' +
+        '<div class="row2">' + lbl('Due day', '<input id="nDay" type="number" inputmode="numeric" min="1" max="31" value="' + esc(keep.d) + '">') +
+        (rep ? lbl('Every (months)', '<input id="nEvery" type="number" inputmode="numeric" min="1" max="12" value="' + esc(keep.e) + '">')
+             : lbl('Months', '<input id="nMonths" type="number" inputmode="numeric" min="1" value="' + esc(keep.m) + '">')) + '</div>' +
+        lbl('First month', '<input id="nStart" type="month" value="' + esc(keep.s) + '">') +
+        '<button class="gold" id="nSave">Save</button><div class="err" id="nErr"></div>';
+      $$('#sheet [data-ncat]').forEach(function (c) { c.onclick = function () { cat = c.dataset.ncat; draw(); }; });
+      $$('#sheet [data-nrep]').forEach(function (c) { c.onclick = function () { rep = c.dataset.nrep === '1'; draw(); }; });
+      $('#nSave').onclick = function () {
+        $('#nSave').disabled = true;
+        var body = { name: $('#nName').value, emi: $('#nAmt').value, due_day: $('#nDay').value, start_month: $('#nStart').value, category: cat };
+        if (rep) { body.ongoing = true; body.months = 1; body.every = $('#nEvery').value; } else body.months = $('#nMonths').value;
+        api('/loans', { method: 'POST', body: body })
+          .then(function () { closeSheet(); toast('Saved'); load(); }).catch(function (e) { $('#nErr').textContent = e.message; $('#nSave').disabled = false; });
+      };
+    };
+    draw();
+    sh.classList.add('open'); $('#shade').classList.add('open');
   }
   function openUpForm() {
     dueOpen = null; lendOpen = null; ledgerOpen = null; lendSumOpen = null;
@@ -569,7 +693,7 @@
     var UPN = { CASH: 'Cash', MOM: "Mom's acc", LITE: 'UPI Lite', CUB: 'CUB' };
     h += '<div class="sec">🗓 Upcoming expenses<a data-upadd="1">＋ Add</a></div><div class="card">' + ((D.upcoming || []).filter(function (u) { return !u.paid; }).length ? (D.upcoming || []).filter(function (u) { return !u.paid; }).map(function (u) {
       var me = upThis.filter(function (x) { return x.u.id === u.id; })[0];
-      return '<div class="item"><div class="ic">🗓</div><div class="main"><div class="t">' + esc(u.name) + '</div><div class="s" style="white-space:normal">Pay ' + dmy(u.due_date).slice(0, 6) + ' · ' + ACC[u.account].ic + ' ' + UPN[u.account] + ' · keeping from ' + dmy(u.start_date).slice(0, 6) + (me ? ' · <b style="color:var(--accent)">' + rs(me.amt) + ' this month</b>' : '') + '</div></div>' +
+      return '<div class="item"><div class="ic"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="vertical-align:middle"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></div><div class="main"><div class="t">' + esc(u.name) + '</div><div class="s" style="white-space:normal">Pay ' + dmy(u.due_date).slice(0, 6) + ' · ' + ACC[u.account].ic + ' ' + UPN[u.account] + ' · keeping from ' + dmy(u.start_date).slice(0, 6) + (me ? ' · <b style="color:var(--accent)">' + rs(me.amt) + ' this month</b>' : '') + '</div></div>' +
         '<div class="a">' + rs(u.amount) + '</div><button class="pay" data-uppaid="' + u.id + '">Paid</button><button class="x" data-updel="' + u.id + '" aria-label="Delete">×</button></div>';
     }).join('') : '<div class="empty">Nothing coming up. Tap ＋ Add.</div>') + '</div>';
     var funSpent = D.entries.filter(function (e) { return e.type === 'EXPENSE' && (e.category === 'Drinks' || e.category === 'Food') && e.account !== 'CASH' && e.account !== 'LITE' && e.date.slice(0, 7) === pm; }).reduce(function (x, e) { return x + e.amount; }, 0);
@@ -660,22 +784,34 @@
     return out;
   }
   function lendRow(m) {
-    return '<div class="item" data-person="' + esc(m.key) + '" style="cursor:pointer"><div class="ic" style="background:rgba(90,169,255,.14)">🤝</div><div class="main"><div class="t">' + esc(m.t) + '</div><div class="s">' + esc(m.s) + '</div></div>' +
+    return '<div class="item" data-person="' + esc(m.key) + '" style="cursor:pointer"><div class="ic" style="background:rgba(90,169,255,.14)"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" style="vertical-align:middle"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg></div><div class="main"><div class="t">' + esc(m.t) + '</div><div class="s">' + esc(m.s) + '</div></div>' +
       '<div class="a ' + (m.sign > 0 ? 'in' : 'out') + '">' + (m.sign > 0 ? '+' : '−') + rs(m.amount) + '</div>' +
       (m.lid ? '<button class="x" data-ledit="' + m.lid + '" aria-label="Edit" style="color:var(--accent);font-size:16px">✎</button><button class="x" data-ldelrec="' + m.lid + '" aria-label="Delete">×</button>'
         : '<button class="x" data-ldelp="' + m.pid + '" aria-label="Delete">×</button>') + '</div>';
   }
   function pEntries() {
-    var all = D.entries.concat(lendMoves());
-    var h = '';
-    if (!all.length) h = '<div class="empty">No entries for ' + payLbl() + '.<br>Tap + to add.</div>';
+    var all0 = D.entries.concat(lendMoves());
+    var spent = D.entries.filter(function (e) { return e.type === 'EXPENSE'; }).reduce(function (s, e) { return s + e.amount; }, 0);
+    var got = D.entries.filter(function (e) { return e.type === 'INCOME'; }).reduce(function (s, e) { return s + e.amount; }, 0);
+    var ecats = []; D.entries.forEach(function (e) { var c = e.category || { INCOME: 'Income', EXPENSE: 'Expense', SAVING: 'Saving' }[e.type]; if (ecats.indexOf(c) < 0) ecats.push(c); });
+    if (lendMoves().length) ecats.push('Lend');
+    if (entCat && ecats.indexOf(entCat) < 0) entCat = '';
+    var all = !entCat ? all0 : all0.filter(function (e) { return entCat === 'Lend' ? e.lend : !e.lend && (e.category || { INCOME: 'Income', EXPENSE: 'Expense', SAVING: 'Saving' }[e.type]) === entCat; });
+    var h = '<div class="card" style="display:grid;grid-template-columns:1fr 1fr;padding:12px 14px;margin-bottom:10px">' +
+      '<div><div class="flbl" style="margin:0">Spent</div><div style="font-size:22px;font-weight:800;color:var(--down,#ff5d5d)">' + rs(spent) + '</div></div>' +
+      '<div><div class="flbl" style="margin:0">Income</div><div style="font-size:22px;font-weight:800;color:var(--up,#2ecc71)">' + rs(got) + '</div></div></div>';
+    if (ecats.length > 1) h += '<div class="chips" style="margin-bottom:6px">' + ecats.map(function (c) { return '<button class="chip' + (entCat === c ? ' on' : '') + '" data-ecf="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
+    if (!all.length) h += '<div class="empty">No entries for ' + payLbl() + '.<br>Tap + to add.</div>';
     else {
+      // group by week (Mon–Sun)
       var by = {}, order = [];
+      var wkOf = function (ds) { var d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      var wkLbl = function (ws) { var a = new Date(ws + 'T12:00:00'), b = new Date(a); b.setDate(a.getDate() + 6); return a.getDate() + (a.getMonth() !== b.getMonth() ? ' ' + MN[a.getMonth()] : '') + ' – ' + b.getDate() + ' ' + MN[b.getMonth()]; };
       all.sort(function (a, b) { return b.date.localeCompare(a.date); });
-      all.forEach(function (e) { if (!by[e.date]) { by[e.date] = []; order.push(e.date); } by[e.date].push(e); });
-      h = order.map(function (d) {
+      all.forEach(function (e) { var w = wkOf(e.date); if (!by[w]) { by[w] = []; order.push(w); } by[w].push(e); });
+      h += order.map(function (d) {
         var net = by[d].reduce(function (s, e) { return s + (e.lend ? e.sign * e.amount : e.type === 'INCOME' ? e.amount : -e.amount); }, 0);
-        return '<div class="day"><span>' + esc(dayLabel(d)) + '</span><span>' + (net >= 0 ? '+' : '') + rs(net) + '</span></div><div class="card">' + by[d].map(function (e) { return e.lend ? lendRow(e) : row(e); }).join('') + '</div>';
+        return '<div class="day"><span>' + esc(wkLbl(d)) + '</span><span>' + (net >= 0 ? '+' : '') + rs(net) + '</span></div><div class="card">' + by[d].map(function (e) { return e.lend ? lendRow(e) : row(e); }).join('') + '</div>';
       }).join('');
     }
     if ((D.lend || []).length) h += pLend(true);
@@ -698,8 +834,20 @@
       '<div class="kv net" style="font-weight:800">Total<b>' + tot.toFixed(3) + ' g</b></div></details>';
   }
   var CAT_ORDER = ['EMI', 'Home', 'Recharge', 'Insurance', 'Bills'];
-  var CI = { EMI: '🏦', Home: '🏠', Recharge: '📱', Insurance: '🛡️', Bills: '🧾' };
+  var CI = {"EMI":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\"><path d=\"M3 10h18M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18M12 3l9 5H3z\"/></svg>","Home":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\"><path d=\"M3 11 12 4l9 7M5 10v10h14V10\"/><path d=\"M10 20v-5h4v5\"/></svg>","Recharge":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\"><rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2\"/><path d=\"M11 18.5h2\"/></svg>","Insurance":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\"><path d=\"M12 3 5 6v5c0 4.5 3 8.5 7 10 4-1.5 7-5.5 7-10V6z\"/><path d=\"m9 12 2 2 4-4\"/></svg>","Bills":"<svg width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" viewBox=\"0 0 24 24\"><path d=\"M6 3h12v18l-3-2-3 2-3-2-3 2z\"/><path d=\"M9 8h6M9 12h6\"/></svg>"};
   var duesCat = ''; try { duesCat = localStorage.getItem('mm_dcat') || ''; } catch (e) {}
+  var entCat = '';
+  var pendOnly = false, shareRows = [], SHARE_START = '2026-12';   // monthly-share wallet starts at ₹0 here
+  var emiRows = [];
+  function openShare(title, src) {
+    dueOpen = null; lendOpen = null; ledgerOpen = null; lendSumOpen = null;
+    if (typeof title !== 'string') { title = 'Monthly share'; src = shareRows; }
+    var rows = src.slice().sort(function (a, b) { return b.amt - a.amt; }), tot = rows.reduce(function (s, r) { return s + r.amt; }, 0), sh = $('#sheet');
+    sh.innerHTML = '<div class="grab"></div><div style="display:flex;align-items:center;justify-content:space-between"><div style="font-weight:800;font-size:18px">' + esc(title) + ' · ' + rs(tot) + '</div><button class="x" id="shClose" aria-label="Close">×</button></div>' +
+      '<div class="card" style="margin-top:12px">' + rows.map(function (r) { return '<div class="item"><div class="main"><div class="t">' + esc(r.name) + '</div><div class="s">' + esc(r.sub) + '</div></div><div class="a">' + rs(r.amt) + '</div></div>'; }).join('') + '</div>';
+    sh.classList.add('open'); $('#shade').classList.add('open');
+    $('#shClose').onclick = closeSheet;
+  }
   var dueOpen = null;
   var payMonth = function () { return shift(month, 1); };
   var freqOf = function (l) { return !l.ongoing ? 'EMI · day ' + l.due_day : l.every_days ? 'Every ' + l.every_days + ' days' : l.every > 1 ? 'Every ' + l.every + ' months' : 'Monthly · by ' + l.due_day + 'th'; };
@@ -721,21 +869,49 @@
     var st = {}; L.list.forEach(function (l) { st[l.id] = dueState(l); });
     var paidAmt = L.list.reduce(function (s, l) { return s + (st[l.id].k === 'ok' ? st[l.id].amt : 0); }, 0);
     var leftAmt = Math.max(0, L.month_emi - paidAmt), pc = L.month_emi ? Math.min(100, paidAmt / L.month_emi * 100) : 0;
-    var h = '<div class="hero" style="padding:16px 18px"><div class="lbl">Dues in ' + payLbl() + '</div><div class="big" style="font-size:36px;margin-bottom:8px">' + rs(L.month_emi) + '</div>' +
-      '<div class="bar2" style="background:rgba(13,17,23,.15);margin:0 0 10px"><i style="width:' + pc + '%;background:#0d1117"></i></div>' +
-      '<div class="row" style="grid-template-columns:1fr 1fr"><div><span>Paid</span><b>' + rs(paidAmt) + '</b></div><div><span>Still to pay</span><b>' + rs(leftAmt) + '</b></div></div></div>';
-
-    // coming up: every unpaid due of the pay month (plus anything late), by date
-    var up = [];
-    L.list.forEach(function (l) { l.rows.forEach(function (r) { if (!r.paid && (r.due_date.slice(0, 7) === pm || r.due_date < D.today)) up.push({ l: l, r: r }); }); });
-    up.sort(function (x, y) { return x.r.due_date.localeCompare(y.r.due_date); });
-    if (up.length) {
-      h += '<div class="sec">Coming up</div><div class="strip">' + up.map(function (u) {
-        var d = daysTo(u.r.due_date);
-        return '<div class="pill' + (d < 0 ? ' late' : d <= 3 ? ' soon' : '') + '" data-due="' + u.l.id + '"><div class="pd">' + Number(u.r.due_date.slice(8, 10)) + '</div><div class="pm">' + MN[+u.r.due_date.slice(5, 7) - 1] + '</div>' +
-          '<div class="pn">' + (CI[u.l.category] || '🧾') + ' ' + esc(u.l.name) + '</div><div class="pa">' + rs(u.r.amount) + '</div></div>';
-      }).join('') + '</div>';
-    }
+    var mLeft = 0, mSkip = 0, mEmi = 0, mShare = 0, shareDue = []; shareRows = []; emiRows = [];
+    var isEmi = function (l) { return l.category === 'EMI' || /rent/i.test(l.name); };
+    var perMonth = function (l) {
+      var a = l.next ? l.next.amount : l.emi;
+      // repeating due: use the real gap between the next payment and the one before it (e.g. a 28-day recharge)
+      if (l.ongoing && l.next) {
+        var i = l.rows.findIndex(function (r) { return r.id === l.next.id; }), prev = i > 0 ? l.rows[i - 1] : null;
+        if (prev) { var gap = Math.round((new Date(l.next.due_date + 'T12:00:00') - new Date(prev.due_date + 'T12:00:00')) / 864e5); if (gap >= 7 && gap <= 400) return a * 30 / gap; }
+      }
+      return l.every_days ? a * 30 / l.every_days : a / (l.every || 1);
+    };
+    L.list.forEach(function (l) {
+      var t = st[l.id];
+      if (t.k === 'ok') mLeft -= t.amt;   // pending = EMI + monthly share − what's already paid this month
+      if (isEmi(l)) {
+        var ea = t.k !== 'none' ? t.amt : (l.next || l.ongoing) ? perMonth(l) : 0; mEmi += ea;
+        if (t.k === 'none') mSkip += ea;   // no due this month (e.g. rent) → shown in EMI, not pending
+        if (ea) emiRows.push({ name: l.name, sub: (t.row ? 'Due ' + dmy(t.row.due_date) : t.k === 'ok' ? 'Paid' : freqOf(l)), amt: ea });
+      }
+      else {
+        if (pm >= SHARE_START && (l.ongoing !== false || l.next)) {
+          // wallet starts at ₹0 in SHARE_START: put the share each month; in a month a due falls,
+          // put whatever is still missing for the whole due (wallet then back to ₹0)
+          var share = perMonth(l), bal = 0, put = 0, full = false, tm = pm < SHARE_START ? SHARE_START : pm;
+          for (var m = SHARE_START; m <= tm; m = shift(m, 1)) {
+            var dueAmt = l.rows.filter(function (r) { return r.due_date.slice(0, 7) === m; }).reduce(function (s, r) { return s + r.amount; }, 0);
+            if (dueAmt > 0) { put = Math.max(0, dueAmt - bal); bal = Math.max(0, bal - dueAmt); full = true; }
+            else { put = share; bal += share; full = false; }
+          }
+          mShare += put;
+          shareRows.push({ name: l.name, sub: rs(l.next ? l.next.amount : l.emi) + ' · ' + freqOf(l) + (full ? ' · due this month' : bal > 0 ? ' · saved ' + rs(bal) : ''), amt: put });
+        }
+        if (t.k !== 'none') shareDue.push(l.name + ' ' + rs(t.amt));
+      }
+    });
+    var mAll = mEmi + mShare - mSkip, mPaid = mAll - Math.max(0, mLeft + mAll);
+    mLeft = Math.max(0, mLeft + mAll);
+    var h = '<div class="hero" id="goldCard" style="padding:16px 18px"><div class="row" style="grid-template-columns:1fr 1fr 1fr">' +
+      '<div data-pend="1" style="cursor:pointer;border-radius:10px;' + (pendOnly ? 'background:rgba(13,17,23,.12);' : '') + '"><span>Pending' + (pendOnly ? ' ✓' : '') + '</span><b style="font-size:22px">' + rs(mLeft) + '</b></div>' +
+      '<div data-emib="1" style="cursor:pointer"><span>EMI ›</span><b style="font-size:22px">' + rs(mEmi) + '</b></div>' +
+      '<div data-share="1" style="cursor:pointer"><span>Monthly share ›</span><b style="font-size:22px">' + rs(mShare) + '</b></div></div>' +
+      '<div class="bar2" style="background:rgba(13,17,23,.15);margin:12px 0 6px"><i style="width:' + (mAll ? Math.min(100, mPaid / mAll * 100) : 0) + '%;background:#0d1117"></i></div>' +
+      '<div style="font-size:12px;font-weight:700;opacity:.8">Paid ' + rs(mPaid) + ' / ' + rs(mAll) + '</div></div>';
 
     // category buttons
     var cats = CAT_ORDER.filter(function (c) { return L.list.some(function (l) { return l.category === c; }); });
@@ -743,30 +919,42 @@
     if (duesCat && cats.indexOf(duesCat) < 0) duesCat = '';
     h += '<div class="sec">Categories' + (duesCat ? '<a data-dcat="">Show all</a>' : '') + '</div><div class="cats">' + cats.map(function (c) {
       var ls = L.list.filter(function (l) { return l.category === c; });
-      var tot = ls.reduce(function (s, l) { return s + l.month_emi; }, 0), done = ls.filter(function (l) { return st[l.id].k === 'ok'; }).length;
+      var tot = ls.reduce(function (s, l) { var t = st[l.id]; return s + (t.k === 'ok' || t.k === 'none' ? 0 : t.amt); }, 0), done = ls.filter(function (l) { return st[l.id].k === 'ok'; }).length;
       var inMonth = ls.filter(function (l) { return st[l.id].k !== 'none'; }).length;
-      return '<button class="cat' + (duesCat === c ? ' on' : '') + '" data-dcat="' + esc(c) + '"><span class="ci">' + (CI[c] || '🧾') + '</span><span class="cn">' + esc(c) + '</span><span class="cv">' + rs(tot) + '</span>' +
+      return '<button class="cat' + (duesCat === c ? ' on' : '') + '" data-dcat="' + esc(c) + '"><span class="ci">' + (CI[c] || '') + '</span><span class="cn">' + esc(c) + '</span><span class="cv">' + rs(tot) + '</span>' +
         '<span class="cs">' + ls.length + ' due' + (ls.length > 1 ? 's' : '') + (inMonth ? ' · ' + done + '/' + inMonth + ' paid' : ' · none in ' + payLbl()) + '</span></button>';
     }).join('') + '</div>';
 
     // due tiles of the chosen category (or every category)
-    var rk = function (k) { return { late: 0, soon: 1, '': 2, ok: 3, none: 4 }[k]; };
-    (duesCat ? [duesCat] : cats).forEach(function (c) {
-      var ls = L.list.filter(function (l) { return l.category === c; });
-      ls.sort(function (x, y) { var p = st[x.id], q = st[y.id]; return rk(p.k) - rk(q.k) || (p.row && q.row ? p.row.due_date.localeCompare(q.row.due_date) : 0); });
-      h += '<div class="sec">' + (CI[c] || '🧾') + ' ' + esc(c) + '</div><div class="dues">' + ls.map(function (l) {
-        var s = st[l.id];
-        return '<div class="due' + (s.k === 'ok' ? ' paid' : '') + '" data-due="' + l.id + '"><div class="dn">' + esc(l.name) + '</div><div class="da">' + rs(s.amt) + '</div><div class="df">' + esc(freqOf(l)) + '</div>' +
-          '<div class="st"><span class="tag ' + (s.k === 'none' ? '' : s.k) + '">' + s.txt + '</span>' + (s.row ? '<button class="pay" data-pay="' + s.row.id + '" data-pname="' + esc(l.name) + '" data-pamt="' + s.row.amount + '">Pay</button>' : '') + '</div></div>';
-      }).join('') + '</div>';
-    });
+    var dateOf = function (l) {
+      var s = st[l.id]; if (s.row) return s.row.due_date;
+      var pr = l.rows.filter(function (r) { return r.due_date.slice(0, 7) === pm; }).pop();
+      return pr ? pr.due_date : l.next ? l.next.due_date : '9999-12-31';
+    };
+    var ls = L.list.filter(function (l) { var k = st[l.id].k; return (!duesCat || l.category === duesCat) && (!pendOnly || (k !== 'ok' && k !== 'none')); });
+    var isPaid = function (l) { return st[l.id].k === 'ok' ? 1 : 0; };
+    ls.sort(function (x, y) { return isPaid(x) - isPaid(y) || dateOf(x).localeCompare(dateOf(y)); });
+    h += '<div class="sec">' + (pendOnly ? 'Pending' : duesCat ? esc(duesCat) : 'All dues') + '<a data-newdue="1">＋ Add due</a></div>' + (ls.length ? '<div class="dlist">' + ls.map(function (l) {
+      var s = st[l.id], ds = dateOf(l), has = ds < '9999', isToday = s.row && ds === D.today;
+      var pRow = s.k === 'ok' ? l.rows.filter(function (r) { return r.paid && r.due_date === ds; })[0] : null;
+      return '<div class="drow' + (s.k === 'ok' ? ' paid' : s.k === 'late' ? ' late' : isToday ? ' today' : '') + '" data-due="' + l.id + '"' + (pRow ? ' data-unpay="' + pRow.id + '" data-uname="' + esc(l.name) + '"' : '') + '>' +
+        '<div class="dd"><b>' + (has ? Number(ds.slice(8, 10)) : '–') + '</b><span>' + (has ? MN[+ds.slice(5, 7) - 1] : '') + '</span></div>' +
+        '<div class="dm"><div class="dn">' + esc(l.name) + '</div><div class="df">' + (function () {
+          var pr = s.k === 'ok' ? l.rows.filter(function (r) { return r.paid && r.due_date === ds; })[0] : null;
+          var paidTxt = pr && pr.paid_on ? 'Paid ' + dmy(pr.paid_on).slice(0, 6) + (pr.mode ? ' · ' + esc(pr.mode) : '') : '';
+          var nx = l.rows.filter(function (r) { return !r.paid && r.due_date > ds; })[0];
+          return [paidTxt, nx ? 'Next due ' + dmy(nx.due_date) : ''].filter(Boolean).join(' · ');
+        })() + '</div></div>' +
+        '<div class="dr"><div class="da">' + rs(s.amt) + '</div>' +
+        (s.row ? '<button class="pay" data-pay="' + s.row.id + '" data-pname="' + esc(l.name) + '" data-pamt="' + s.row.amount + '">Pay</button>' : '<span class="tag ' + (s.k === 'none' ? '' : s.k) + '">' + s.txt + '</span>') + '</div></div>';
+    }).join('') + '</div>' : '<div class="empty">Nothing pending.</div>');
     return h;
   }
 
   // one due, opened from its tile: details + full chart (tick paid, ✎ amount) + delete
   function dueSheetHtml(l) {
     var p = l.count ? l.paid_count / l.count * 100 : 0;
-    var h = '<div class="grab"></div><div style="display:flex;align-items:center;gap:12px"><div class="ic" style="width:48px;height:48px;font-size:24px">' + (CI[l.category] || '🧾') + '</div>' +
+    var h = '<div class="grab"></div><div style="display:flex;align-items:center;gap:12px"><div class="ic" style="width:48px;height:48px;color:var(--accent)">' + (CI[l.category] || '') + '</div>' +
       '<div style="flex:1;min-width:0"><div style="font-weight:800;font-size:18px">' + esc(l.name) + '</div><div style="font-size:13px;color:var(--text-dim)">' + esc(l.category) + ' · ' + esc(freqOf(l)) + '</div></div>' +
       '<button class="x" id="dueClose" aria-label="Close">×</button></div>';
     h += '<div class="tiles">' +
@@ -774,12 +962,15 @@
       '<div class="tile"><div class="lbl">' + (l.ongoing ? 'Due now' : 'Balance') + '</div><div class="val" style="color:var(--down,#ff5d5d)">' + rs(l.balance) + '</div><div class="sub">' + (l.overdue ? '<b style="color:var(--down,#ff5d5d)">' + l.overdue + ' late</b>' : 'Paid ' + l.paid_count + (l.ongoing ? '' : ' of ' + l.count)) + '</div></div></div>';
     if (!l.ongoing) h += '<div class="bar2"><i style="width:' + p + '%"></i></div><div class="kv" style="border:0">Paid so far<b>' + rs(l.paid_amt) + '</b></div>' + (l.total ? '<div class="kv">Total amount<b>' + rs(l.total) + '</b></div>' : '');
     h += pledgedHtml(l);
-    h += '<div class="sec">' + (l.ongoing ? 'History' : 'EMI chart') + ' · ' + l.count + '</div><div class="card">' + l.rows.map(function (r) {
+    h += '<div class="sec">' + (l.ongoing ? 'History' : 'EMI chart') + ' · ' + l.count + '</div><div class="card">' + l.rows.map(function (r, i) {
       var late = !r.paid && r.due_date < D.today;
       return '<label class="kv" style="cursor:pointer;align-items:center"><span><input type="checkbox" data-paid="' + r.id + '"' + (r.paid ? ' checked' : '') + ' style="width:20px;height:20px;vertical-align:middle;margin-right:10px;accent-color:#d4af37">' +
-        r.n + '. ' + dmy(r.due_date) + (late ? ' <span style="color:var(--down,#ff5d5d)">late</span>' : '') + '</span><b style="' + (r.paid ? 'color:var(--up,#2ecc71)' : '') + '">' + rs(r.amount) +
-        (r.paid ? '' : ' <button type="button" data-amt="' + r.id + '" data-cur="' + r.amount + '" aria-label="Change amount" style="border:0;background:none;color:var(--accent);font-size:15px;cursor:pointer;padding:0 0 0 8px">✎</button>') + '</b></label>';
+        (i + 1) + '. ' + (r.paid ? dmy(r.due_date) : '<input type="date" data-rdate="' + r.id + '" value="' + r.due_date + '" style="width:auto;display:inline-block;padding:4px 6px;margin:0;font-size:13px;height:auto">') +
+        (late ? ' <span style="color:var(--down,#ff5d5d)">late</span>' : '') + '</span><b style="' + (r.paid ? 'color:var(--up,#2ecc71)' : '') + '">' + rs(r.amount) +
+        (r.paid ? '' : ' <button type="button" data-amt="' + r.id + '" data-cur="' + r.amount + '" aria-label="Change amount" style="border:0;background:none;color:var(--accent);font-size:15px;cursor:pointer;padding:0 0 0 8px">✎</button>') +
+        ' <button type="button" data-rdel="' + r.id + '" aria-label="Delete" style="border:0;background:none;color:var(--down,#ff5d5d);font-size:18px;cursor:pointer;padding:0 0 0 8px">×</button></b></label>';
     }).join('') + '</div>';
+    h += '<button class="gold" data-editloan="' + l.id + '">Edit</button>';
     h += '<button class="danger" data-delloan="' + l.id + '">Delete ' + esc(l.name) + '</button>';
     return h;
   }
@@ -1006,7 +1197,17 @@
     $$('[data-ledit]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); var l = (D.lend || []).find(function (x) { return String(x.id) === b.dataset.ledit; }); if (l) openEdit(null, l); }; });
     $$('[data-ldelrec]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); if (confirm('Delete this lend and its paybacks?')) api('/lend/' + b.dataset.ldelrec, { method: 'DELETE' }).then(function () { toast('Deleted'); load(); }); }; });
     $$('[data-ldelp]').forEach(function (b) { b.onclick = function (ev) { ev.stopPropagation(); if (confirm('Delete this payback?')) api('/lend-pay/' + b.dataset.ldelp, { method: 'DELETE' }).then(function () { toast('Deleted'); load(); }); }; });
-    $$('[data-del]').forEach(function (b) { b.onclick = function () { if (confirm('Delete this entry?')) api('/entries/' + b.dataset.del, { method: 'DELETE' }).then(function () { toast('Deleted'); load(); }); }; });
+    $$('[data-del]').forEach(function (b) { b.onclick = function () {
+      if (!confirm('Delete this entry?')) return;
+      var e = D.entries.find(function (x) { return String(x.id) === b.dataset.del; });
+      api('/entries/' + b.dataset.del, { method: 'DELETE' }).then(function () {
+        load();
+        if (e) toastUndo('Deleted', function () {
+          api('/entries', { method: 'POST', body: { type: e.type, amount: e.amount, date: e.date, note: e.note || '', category: e.category || '', goal_id: e.goal_id || '', account: e.account || '' } })
+            .then(function () { toast('Restored'); load(); }).catch(function (er) { toast(er.message); });
+        });
+      });
+    }; });
     $$('[data-delgoal]').forEach(function (b) { b.onclick = function () { if (confirm('Delete this goal? Its savings stay in entries.')) api('/goals/' + b.dataset.delgoal, { method: 'DELETE' }).then(load); }; });
     $$('[data-delrem]').forEach(function (b) { b.onclick = function () { if (confirm('Delete this reminder?')) api('/reminders/' + b.dataset.delrem, { method: 'DELETE' }).then(load); }; });
     $$('details.chart').forEach(function (d) { d.addEventListener('toggle', function () { openLoan[d.dataset.loan] = d.open; }); });
@@ -1021,16 +1222,57 @@
       var v = prompt('New amount ₹', b.dataset.cur); if (v == null || v === '' || Number(v) === Number(b.dataset.cur)) return;
       api('/loan-rows/' + b.dataset.amt, { method: 'POST', body: { amount: v } }).then(function () { toast('Amount changed'); load(); }).catch(function (er) { toast(er.message); });
     }; });
+    $$('[data-rdel]').forEach(function (b) { b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); if (confirm('Delete this payment row?')) api('/loan-rows/' + b.dataset.rdel, { method: 'DELETE' }).then(function () { toast('Deleted'); load(); }).catch(function (er) { toast(er.message); }); }; });
+    $$('[data-rdate]').forEach(function (inp) {
+      inp.onclick = function (e) { e.stopPropagation(); };
+      inp.onchange = function () { if (inp.value) api('/loan-rows/' + inp.dataset.rdate, { method: 'POST', body: { due_date: inp.value } }).then(function () { toast('Date changed'); load(); }).catch(function (er) { toast(er.message); }); };
+    });
+    $$('[data-editloan]').forEach(function (b) { b.onclick = function () { openEditDue(Number(b.dataset.editloan)); }; });
     $$('[data-delloan]').forEach(function (b) { b.onclick = function () { if (confirm('Delete this due and its chart?')) api('/loans/' + b.dataset.delloan, { method: 'DELETE' }).then(function () { closeSheet(); toast('Deleted'); load(); }); }; });
     $$('#page [data-lendsum]').forEach(function (t) { t.onclick = function () { openLendSum(t.dataset.lendsum); }; });
     $$('[data-lnew]').forEach(function (b) { b.onclick = function () { openLendForm(b.dataset.lnew); }; });
     $$('#page [data-person]').forEach(function (t) { t.onclick = function () { openPerson(t.dataset.person); }; });
     $$('[data-dcat]').forEach(function (b) { b.onclick = function () { duesCat = duesCat === b.dataset.dcat ? '' : b.dataset.dcat; try { localStorage.setItem('mm_dcat', duesCat); } catch (e) {} render(); }; });
+    $$('#page [data-pend]').forEach(function (b) { b.onclick = function () { pendOnly = !pendOnly; render(); }; });
+    // swipe an entry left → delete (uses its hidden × button, which asks first)
+    $$('#page .item').forEach(function (el) {
+      var del = el.querySelector('[data-del],[data-ldelrec],[data-ldelp]'); if (!del) return;
+      var x0 = 0, y0 = 0, dx = 0, on = false;
+      el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = false; el.style.transition = 'none'; }, { passive: true });
+      el.addEventListener('touchmove', function (e) {
+        var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+        if (!on && Math.abs(mx) > 12 && Math.abs(mx) > Math.abs(my)) on = true;
+        if (!on) return;
+        dx = Math.max(-120, Math.min(0, mx));
+        el.style.transform = 'translateX(' + dx + 'px)';
+        el.style.background = dx < -80 ? 'rgba(255,93,93,.14)' : '';
+      }, { passive: true });
+      el.addEventListener('touchend', function () {
+        el.style.transition = ''; el.style.transform = ''; el.style.background = '';
+        if (on && dx < -80) del.click();
+      });
+    });
+    $$('#page [data-ecf]').forEach(function (b) { b.onclick = function () { entCat = entCat === b.dataset.ecf ? '' : b.dataset.ecf; render(); }; });
+    $$('#page [data-newdue]').forEach(function (b) { b.onclick = openDueForm; });
+    $$('#page [data-share]').forEach(function (b) { b.onclick = openShare; });
+    // long press a paid row → mark it unpaid
+    $$('#page [data-unpay]').forEach(function (r) {
+      var tm = null, fired = false;
+      var start = function () { fired = false; clearTimeout(tm); tm = setTimeout(function () {
+        fired = true;
+        if (confirm('Mark ' + r.dataset.uname + ' as not paid?')) api('/loan-rows/' + r.dataset.unpay, { method: 'POST', body: { paid: false } }).then(function () { toast('Undone'); load(); }).catch(function (e) { toast(e.message); });
+      }, 600); };
+      var stop = function () { clearTimeout(tm); };
+      r.addEventListener('touchstart', start, { passive: true }); r.addEventListener('touchend', stop); r.addEventListener('touchmove', stop);
+      r.addEventListener('mousedown', start); r.addEventListener('mouseup', stop); r.addEventListener('mouseleave', stop);
+      r.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+      r.addEventListener('click', function (e) { if (fired) { e.stopImmediatePropagation(); e.preventDefault(); fired = false; } }, true);
+    });
+    $$('#page [data-emib]').forEach(function (b) { b.onclick = function () { openShare('EMI', emiRows); }; });
     $$('#page [data-due]').forEach(function (t) { t.onclick = function () { openDue(Number(t.dataset.due)); }; });
     $$('[data-pay]').forEach(function (b) { b.onclick = function (e) {
       e.stopPropagation();
-      if (!confirm('Mark ' + b.dataset.pname + ' ' + rs(b.dataset.pamt) + ' as paid?')) return;
-      api('/loan-rows/' + b.dataset.pay, { method: 'POST', body: { paid: true } }).then(function () { toast('Paid ✓'); load(); }).catch(function (er) { toast(er.message); });
+      openPayForm(b.dataset.pay, b.dataset.pname, b.dataset.pamt);
     }; });
   }
 
@@ -1042,14 +1284,14 @@
       (form.type === 'LEND' ? lendFields() :
       (form.type === 'SAVING'
         ? '<select id="fGoal"><option value="">No goal</option>' + (D ? D.goals : []).map(function (g) { return '<option value="' + g.id + '"' + (String(form.goal_id) === String(g.id) ? ' selected' : '') + '>' + esc(g.name) + '</option>'; }).join('') + '</select>'
-        : '<div class="chips">' + CATS[form.type].map(function (c) { return '<button class="chip' + (form.category === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + (ICON[c] ? ICON[c] + ' ' : '') + esc(c) + '</button>'; }).join('') + '</div>') +
+        : '<div class="flbl">Category</div><div class="chips">' + CATS[form.type].map(function (c) { return '<button class="chip' + (form.category === c ? ' on' : '') + '" data-cat="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>') +
       accChips() + '<div class="row2"><input id="fDate" type="date" value="' + (shift(month, 1) === localToday().slice(0, 7) || month === localToday().slice(0, 7) && form.type === 'INCOME' ? localToday() : (form.type === 'INCOME' ? month : shift(month, 1)) + '-01') + '"><input id="fNote" placeholder="Note"></div>' +
       '<button class="gold" id="fAdd">' + (form.editId ? 'Save changes' : 'Add ' + { EXPENSE: 'expense', INCOME: 'income', SAVING: 'saving' }[form.type]) + '</button><div class="err" id="fErr"></div>');
   }
   function lendFields() {
     var give = (form.lk || 'LENT') === 'LENT', names = {};
     ((D && D.lend) || []).forEach(function (l) { names[l.person] = 1; });
-    return '<div class="chips"><button class="chip' + (give ? ' on' : '') + '" data-lk="LENT">💚 I gave</button><button class="chip' + (give ? '' : ' on') + '" data-lk="BORROWED">❤️ I took</button></div>' +
+    return '<div class="chips"><button class="chip' + (give ? ' on' : '') + '" data-lk="LENT">I gave</button><button class="chip' + (give ? '' : ' on') + '" data-lk="BORROWED">I took</button></div>' +
       '<input id="lWho" list="lNames" placeholder="' + (give ? 'Given to (name)' : 'Taken from (name)') + '" style="margin-top:8px"><datalist id="lNames">' + Object.keys(names).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>' +
       '<div class="row2"><label style="font-size:12px;color:var(--text-dim);font-weight:700">Date<input id="lDate" type="date" value="' + localToday() + '"></label>' +
       '<label style="font-size:12px;color:var(--text-dim);font-weight:700">' + (give ? 'Get back by' : 'Pay back by') + '<input id="lDue" type="date"></label></div>' +
@@ -1059,10 +1301,11 @@
   var accDefault = function () { return form.type === 'INCOME' ? (form.category === 'Gift' ? 'CASH' : 'CUB') : form.type === 'SAVING' ? 'MOM' : (form.category === 'Drinks' || form.category === 'Food') ? 'CUB' : 'CASH'; };
   function accChips() {
     var cur = form.account || accDefault();
-    return '<div class="chips" style="margin-top:10px">' + ['CASH', 'LITE', 'CUB', 'MOM'].map(function (k) { return '<button class="chip' + (cur === k ? ' on' : '') + '" data-facc="' + k + '">' + ACC[k].ic + ' ' + { CASH: 'Cash', LITE: 'UPI Lite', CUB: 'CUB', MOM: "Mom's" }[k] + '</button>'; }).join('') + '</div>';
+    return '<div class="flbl" style="border-top:1px solid var(--border);padding-top:12px;margin-top:12px">Paid from</div><div class="chips">' + ['CASH', 'LITE', 'CUB', 'MOM'].map(function (k) { return '<button class="chip' + (cur === k ? ' on' : '') + '" data-facc="' + k + '">' + ACC[k].ic + ' ' + { CASH: 'Cash', LITE: 'UPI Lite', CUB: 'CUB', MOM: "Mom's" }[k] + '</button>'; }).join('') + '</div>';
   }
   function openSheet() {
     form.editId = null; form.editLend = null; form.account = '';
+    try { var la = localStorage.getItem('mm_lastacc'); if (ACC[la]) form.account = la; } catch (e) {}
     dueOpen = null; var sh = $('#sheet'); sh.innerHTML = sheetHtml(); wireSheet();
     sh.classList.add('open'); $('#shade').classList.add('open');
     setTimeout(function () { var a = $('#fAmt'); if (a) a.focus(); }, 280);
@@ -1095,7 +1338,7 @@
       if ($('#fGoal')) form.goal_id = body.goal_id;
       $('#fAdd').disabled = true;
       var eid = form.editId;
-      api(eid ? '/entries/' + eid : '/entries', { method: eid ? 'PUT' : 'POST', body: body }).then(function () { closeSheet(); toast(eid ? 'Saved' : 'Added'); form.category = ''; load(); })
+      api(eid ? '/entries/' + eid : '/entries', { method: eid ? 'PUT' : 'POST', body: body }).then(function () { try { localStorage.setItem('mm_lastacc', body.account); } catch (e) {} closeSheet(); toast(eid ? 'Saved' : 'Added'); form.category = ''; load(); })
         .catch(function (e) { $('#fErr').textContent = e.message; }).then(function () { var b = $('#fAdd'); if (b) b.disabled = false; });
     };
   }

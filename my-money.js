@@ -41,8 +41,24 @@ function registerMoney({ app, db, fetchPayroll, PAYROLL_BASE_URL, pushToAlias, n
     // or a fixed number of days between dues (phone recharges: 84 days)
     try { await db.execute('ALTER TABLE mm_loans ADD COLUMN every_days INTEGER'); } catch (_) {}
     try { await db.execute('ALTER TABLE mm_loans ADD COLUMN category TEXT'); } catch (_) {}
+    try { await db.execute('ALTER TABLE mm_loan_rows ADD COLUMN pay_mode TEXT'); } catch (_) {}
+    // house rent counts as an EMI
+    try { await db.execute("UPDATE mm_loans SET category = 'EMI' WHERE UPPER(name) LIKE '%RENT%' AND COALESCE(category, '') <> 'EMI'"); } catch (_) {}
     // which money pays it: CASH (withdrawn on salary day) or BANK (paid from Mom's account)
     try { await db.execute("ALTER TABLE mm_loans ADD COLUMN account TEXT NOT NULL DEFAULT 'BANK'"); } catch (_) {}
+    // one-time: bring back MY RECHARGE (deleted by mistake on 2026-11-30)
+    try {
+      const done = await db.execute({ sql: 'SELECT v FROM mm_settings WHERE k = ?', args: ['restored_my_recharge'] });
+      if (!done.rows.length) {
+        const ex = await db.execute({ sql: "SELECT id FROM mm_loans WHERE UPPER(name) = 'MY RECHARGE'", args: [] });
+        if (!ex.rows.length) {
+          const r = await db.execute({ sql: 'INSERT INTO mm_loans (name, total, emi, due_day, note, created_at, ongoing, every, every_days, category, account) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+            args: ['MY RECHARGE', 0, 900, 11, null, new Date().toISOString(), 1, 3, 84, 'Recharge', 'LITE'] });
+          await db.execute({ sql: 'INSERT INTO mm_loan_rows (loan_id, n, due_date, amount) VALUES (?,?,?,?)', args: [Number(r.lastInsertRowid), 1, '2026-12-11', 900] });
+        }
+        await db.execute({ sql: 'INSERT INTO mm_settings (k, v) VALUES (?, ?)', args: ['restored_my_recharge', '1'] });
+      }
+    } catch (e) { console.error('[MONEY] restore recharge:', e.message); }
     // which account an entry came from / went to: CUB, MOM or CASH
     try { await db.execute('ALTER TABLE mm_entries ADD COLUMN account TEXT'); } catch (_) {}
     // money that comes in every month by itself (e.g. govt scheme ₹1000 on the 15th)
@@ -422,7 +438,7 @@ function registerMoney({ app, db, fetchPayroll, PAYROLL_BASE_URL, pushToAlias, n
     const t = today(), monthEnd = t.slice(0, 7) + '-31';
     const list = L.rows.map(l => {
       const ongoing = !!Number(l.ongoing);
-      const rows = R.rows.filter(r => Number(r.loan_id) === Number(l.id)).map(r => ({ id: Number(r.id), n: Number(r.n), due_date: r.due_date, amount: Number(r.amount), paid: !!r.paid_at }));
+      const rows = R.rows.filter(r => Number(r.loan_id) === Number(l.id)).map(r => ({ id: Number(r.id), n: Number(r.n), due_date: r.due_date, amount: Number(r.amount), paid: !!r.paid_at, paid_on: r.paid_at ? String(r.paid_at).slice(0, 10) : null, mode: r.pay_mode || null }));
       const paid = rows.filter(r => r.paid), unpaid = rows.filter(r => !r.paid);
       const thisMonth = rows.filter(r => r.due_date.slice(0, 7) === month);
       // ongoing: only what's due up to this month counts as balance (no end)
@@ -473,13 +489,37 @@ function registerMoney({ app, db, fetchPayroll, PAYROLL_BASE_URL, pushToAlias, n
     const r = await db.execute({ sql: 'INSERT INTO mm_loans (name, total, emi, due_day, note, created_at, ongoing, every) VALUES (?,?,?,?,?,?,?,?)',
       args: [name, b.ongoing ? 0 : total, emi || rows[0].amount, day >= 1 && day <= 31 ? day : Number(rows[0].due_date.slice(8, 10)), String(b.note || '').trim().slice(0, 200) || null, now, b.ongoing ? 1 : 0, Math.min(12, Math.max(1, Math.round(Number(b.every)) || 1))] });
     const id = Number(r.lastInsertRowid);
+    const cat = String(b.category || '').trim().slice(0, 30);
+    if (cat) await db.execute({ sql: 'UPDATE mm_loans SET category = ? WHERE id = ?', args: [cat, id] });
     await db.batch(rows.map((x, i) => ({ sql: 'INSERT INTO mm_loan_rows (loan_id, n, due_date, amount, paid_at) VALUES (?,?,?,?,?)',
       args: [id, i + 1, x.due_date, x.amount, b.past_paid && x.due_date < t ? now : null] })), 'write');
     res.json({ ok: true, id, rows: rows.length });
   }));
+  // edit a due: name, category, amount and due day (amount/day change only the unpaid rows)
+  app.put(BASE + '/loans/:id', ok(async (req, res) => {
+    const b = req.body || {}, id = Number(req.params.id);
+    const name = String(b.name || '').trim().slice(0, 60);
+    if (!name) return res.status(400).json({ error: 'Enter the name.' });
+    const cat = String(b.category || '').trim().slice(0, 30) || null;
+    const amt = r2(b.amount), day = Number(b.due_day);
+    if (!(amt > 0)) return res.status(400).json({ error: 'Enter the amount.' });
+    if (!(day >= 1 && day <= 31)) return res.status(400).json({ error: 'Pick the due day (1-31).' });
+    await db.execute({ sql: 'UPDATE mm_loans SET name = ?, category = ?, emi = ?, due_day = ? WHERE id = ?', args: [name, cat, amt, day, id] });
+    const R = await db.execute({ sql: 'SELECT id, due_date FROM mm_loan_rows WHERE loan_id = ? AND paid_at IS NULL', args: [id] });
+    const ups = R.rows.map(r => {
+      const [y, m] = String(r.due_date).split('-').map(Number);
+      return { sql: 'UPDATE mm_loan_rows SET amount = ?, due_date = ? WHERE id = ?', args: [amt, `${y}-${pad(m)}-${pad(Math.min(day, lastDay(y, m)))}`, Number(r.id)] };
+    });
+    if (ups.length) await db.batch(ups, 'write');
+    res.json({ ok: true });
+  }));
   app.delete(BASE + '/loans/:id', ok(async (req, res) => {
     const id = Number(req.params.id);
     await db.batch([{ sql: 'DELETE FROM mm_loan_rows WHERE loan_id = ?', args: [id] }, { sql: 'DELETE FROM mm_loans WHERE id = ?', args: [id] }], 'write');
+    res.json({ ok: true });
+  }));
+  app.delete(BASE + '/loan-rows/:id', ok(async (req, res) => {
+    await db.execute({ sql: 'DELETE FROM mm_loan_rows WHERE id = ?', args: [Number(req.params.id)] });
     res.json({ ok: true });
   }));
   app.post(BASE + '/loan-rows/:id', ok(async (req, res) => {
@@ -488,7 +528,30 @@ function registerMoney({ app, db, fetchPayroll, PAYROLL_BASE_URL, pushToAlias, n
       const a = r2(b.amount); if (!(a > 0)) return res.status(400).json({ error: 'Enter the amount.' });
       await db.execute({ sql: 'UPDATE mm_loan_rows SET amount = ? WHERE id = ?', args: [a, id] });
     }
-    if (b.paid != null) await db.execute({ sql: 'UPDATE mm_loan_rows SET paid_at = ? WHERE id = ?', args: [b.paid ? new Date().toISOString() : null, id] });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.due_date || ''))) await db.execute({ sql: 'UPDATE mm_loan_rows SET due_date = ? WHERE id = ?', args: [b.due_date, id] });
+    if (b.paid != null) {
+      const at = b.paid && /^\d{4}-\d{2}-\d{2}$/.test(String(b.paid_date || '')) ? b.paid_date + 'T12:00:00.000Z' : b.paid ? new Date().toISOString() : null;
+      const mode = b.paid ? String(b.mode || '').trim().slice(0, 20) || null : null;
+      await db.execute({ sql: 'UPDATE mm_loan_rows SET paid_at = ?, pay_mode = ? WHERE id = ?', args: [at, mode, id] });
+    }
+    // move the next payment of this due to a chosen date (later ones follow from it)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(b.next_date || ''))) {
+      const cur = (await db.execute({ sql: 'SELECT loan_id, n, amount FROM mm_loan_rows WHERE id = ?', args: [id] })).rows[0];
+      if (cur) {
+        const nx = (await db.execute({ sql: 'SELECT id, n FROM mm_loan_rows WHERE loan_id = ? AND n > ? AND paid_at IS NULL ORDER BY n LIMIT 1', args: [cur.loan_id, cur.n] })).rows[0];
+        const lo = (await db.execute({ sql: 'SELECT ongoing FROM mm_loans WHERE id = ?', args: [cur.loan_id] })).rows[0];
+        if (nx) {
+          await db.execute({ sql: 'UPDATE mm_loan_rows SET due_date = ? WHERE id = ?', args: [b.next_date, Number(nx.id)] });
+          // repeating due: drop the later unpaid rows so they are rebuilt from the new date
+          if (lo && Number(lo.ongoing)) await db.execute({ sql: 'DELETE FROM mm_loan_rows WHERE loan_id = ? AND n > ? AND paid_at IS NULL', args: [cur.loan_id, Number(nx.n)] });
+        } else {
+          if (lo && Number(lo.ongoing)) {
+            const mx = (await db.execute({ sql: 'SELECT MAX(n) n FROM mm_loan_rows WHERE loan_id = ?', args: [cur.loan_id] })).rows[0];
+            await db.execute({ sql: 'INSERT INTO mm_loan_rows (loan_id, n, due_date, amount) VALUES (?,?,?,?)', args: [cur.loan_id, Number(mx.n) + 1, b.next_date, Number(cur.amount)] });
+          }
+        }
+      }
+    }
     res.json({ ok: true });
   }));
 
