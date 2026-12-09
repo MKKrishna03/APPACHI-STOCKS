@@ -99,7 +99,8 @@ async function groq(body, retry = true, overloadTry = 0) {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${String(process.env.GROQ_API_KEY).trim()}` },
     body: JSON.stringify({ temperature: 0, ...body }),
-  });
+    signal: AbortSignal.timeout(90000),   // a stuck AI call never hangs the page
+  }).catch(e => { throw new Error(/abort|timeout/i.test(e.name + e.message) ? 'AI is busy — it took too long. Try again in a minute.' : 'Could not reach the AI: ' + e.message); });
   if (res.status === 429 && retry) {
     // per-minute limit: wait what Groq asks (up to 30 s) and try once more
     const wait = Math.min(30, Math.max(1, parseFloat(res.headers.get('retry-after')) || 6));
@@ -496,12 +497,29 @@ Rules:
   // Supplier statement → every invoice row and payment row on it.
   // Takes any mix of: image_urls (photos, or PDF pages the browser turned into images) and
   // texts (PDF text layer / Excel sheets converted in the browser). image_url (one photo) still works.
-  api.post('/scan-statement', async (req, res) => {
-    try {
-      const b = req.body || {};
+  // Runs in the background: POST starts a job, GET /scan-statement/:id shows progress / result.
+  const stmtJobs = new Map();
+  api.post('/scan-statement', (req, res) => {
+    const id = require('crypto').randomBytes(8).toString('hex');
+    const job = { step: 'Starting…', done: false, at: Date.now() };
+    stmtJobs.set(id, job);
+    for (const [k, j] of stmtJobs) if (Date.now() - j.at > 3600000) stmtJobs.delete(k);
+    readStatement(req.body || {}, (t) => { job.step = t; })
+      .then(out => { job.result = out; }, e => { job.error = e.message; job.status = e.status || (/quota|busy/.test(e.message) ? 429 : 500); })
+      .finally(() => { job.done = true; });
+    res.json({ job: id });
+  });
+  api.get('/scan-statement/:id', (req, res) => {
+    const j = stmtJobs.get(req.params.id);
+    if (!j) return res.status(404).json({ error: 'This reading was lost (server restarted). Press Read statement again.' });
+    res.json({ done: j.done, step: j.step, result: j.result || null, error: j.error || null });
+  });
+  async function readStatement(b, onStep) {
+    const fail = (status, msg) => Object.assign(new Error(msg), { status });
+    {
       const urls = [...(Array.isArray(b.image_urls) ? b.image_urls : []), ...(b.image_url ? [b.image_url] : [])].filter(Boolean).slice(0, 12);
       const texts = (Array.isArray(b.texts) ? b.texts : []).map(t => String(t || '')).filter(t => t.trim()).slice(0, 20);
-      if (!urls.length && !texts.length) return res.status(400).json({ error: 'Add the statement first (photo, PDF or Excel).' });
+      if (!urls.length && !texts.length) throw fail(400, 'Add the statement first (photo, PDF or Excel).');
       const num = (v) => { if (v === null || v === undefined || String(v).trim() === '') return null; const n = Number(String(v).replace(/[₹,\s]/g, '')); return Number.isFinite(n) ? n : null; };
       const isoDate = (d) => { const m = String(d || '').trim().match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/); if (!m) return ''; const y = m[3].length === 2 ? '20' + m[3] : m[3]; return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; };
       const rows = [], pays = [], seen = new Set(), seenPay = new Set(); let total = null, credit = null, net = null;
@@ -535,12 +553,14 @@ Rules:
       // the free plan's per-minute limit: wait and go on
       const retry = async (fn) => { for (let k = 0; ; k++) { try { return await fn(); } catch (e) { if (!/quota|busy/i.test(e.message) || k >= 3) throw e; await wait(20000); } } };
 
+      let part = 0; const parts = urls.length * 4 + Math.min(30, texts.reduce((t, x) => t + Math.ceil(x.length / 4500), 0));
+      const tick = () => onStep(`AI is reading part ${++part} of about ${Math.max(part, parts)}…`);
       // ── photos: overlapping horizontal strips over each photo (header/logo strips just answer NONE)
       for (const url of urls) {
         let buf;
         if (isTemp(url)) {
           const t = await readTemp(url);
-          if (!t.mime.startsWith('image/')) return res.status(400).json({ error: 'A PDF must be opened on this page (it is read page by page) — upload it again.' });
+          if (!t.mime.startsWith('image/')) throw fail(400, 'A PDF must be opened on this page (it is read page by page) — upload it again.');
           buf = t.buf;
         } else if (/^https:\/\/res\.cloudinary\.com\//.test(url)) {
           const img = await fetch(url); if (!img.ok) throw new Error('Could not read a photo.');
@@ -551,7 +571,7 @@ Rules:
         for (let i = 0; i < n; i++) {
           const y0 = Math.max(0, Math.round(i * step - ov)), y1 = Math.min(H, Math.round((i + 1) * step + ov));
           const strip = await sharp(buf).rotate().extract({ left: 0, top: y0, width: W, height: y1 - y0 }).resize({ width: 2000, withoutEnlargement: false }).jpeg({ quality: 90 }).toBuffer();
-          take(await retry(() => groqVision(STATEMENT_PROMPT, 'image/jpeg', strip.toString('base64'))));
+          tick(); take(await retry(() => groqVision(STATEMENT_PROMPT, 'image/jpeg', strip.toString('base64'))));
         }
       }
       // ── text (PDF text layer / Excel): in chunks of whole lines, small enough for the per-minute limit
@@ -564,16 +584,16 @@ Rules:
         }
         if (cur.trim()) chunks.push(cur);
       }
-      for (const c of chunks.slice(0, 30)) take(await retry(() => groqPlain(STATEMENT_TEXT_PROMPT + c)));
+      for (const c of chunks.slice(0, 30)) { tick(); take(await retry(() => groqPlain(STATEMENT_TEXT_PROMPT + c))); }
 
       const out = { rows, payments: pays, total, credit_note: credit, net };
-      if (!rows.length && !pays.length) return res.status(422).json({ error: 'Could not read any invoice or payment rows. For a photo: straight, flat and close enough to read. For a PDF / Excel: make sure it is the supplier statement.' });
+      if (!rows.length && !pays.length) throw fail(422, 'Could not read any invoice or payment rows. For a photo: straight, flat and close enough to read. For a PDF / Excel: make sure it is the supplier statement.');
       const sum = Math.round(rows.reduce((t, r) => t + (r.amount || 0), 0) * 100) / 100;
       out.rows_sum = sum;
       out.total_ok = out.total == null ? null : Math.abs(sum - out.total) < 1;
-      res.json(out);
-    } catch (e) { res.status(/quota|busy/.test(e.message) ? 429 : 500).json({ error: e.message }); }
-  });
+      return out;
+    }
+  }
 
   // ── Public (no login): the phone page + its upload endpoint. Token = access. ──
   const pub = express.Router();

@@ -514,7 +514,16 @@
         const b = $('#sRead'); b.disabled = true;
         msg('AI is reading every row… about a minute' + (st.urls.length + st.texts.length > 2 ? ' or two' : '') + '.');
         try {
-          const d = await api('/scan-statement', { method: 'POST', body: { image_urls: st.urls, texts: st.texts } });
+          const { job } = await api('/scan-statement', { method: 'POST', body: { image_urls: st.urls, texts: st.texts } });
+          let d = null;
+          for (const t0 = Date.now(); ;) {
+            await new Promise(r => setTimeout(r, 2500));
+            const j = await api('/scan-statement/' + job);
+            if (j.error) throw new Error(j.error);
+            if (j.done) { d = j.result; break; }
+            msg(j.step + ' (' + Math.round((Date.now() - t0) / 1000) + 's)');
+            if (!document.body.contains(b)) return;   // left the page
+          }
           Object.assign(st, { rows: d.rows, payments: d.payments || [], total: d.total, credit_note: d.credit_note, net: d.net });
           save(); draw();
           toast(`${d.rows.length} bills and ${(d.payments || []).length} payments read${d.total_ok === false ? ' — bills do not add up to the total, check them' : ''}.`, d.total_ok === false);
