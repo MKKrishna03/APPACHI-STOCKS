@@ -1712,7 +1712,7 @@ function renderMobStaff() {
   const [y, mo] = month.split('-').map(Number);
   const key = calMetal === 'all' ? 'days' : calMetal + '_days', tkey = calMetal === 'all' ? 'total' : calMetal + '_total';
   const byDay = new Map(C.days.map(d => [d.day, d]));
-  const dname = d => new Date(y, mo - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', weekday: 'short' });
+  const dname = d => new Date(y, mo - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
   let rows = '';
   for (let i = 0; i < C.days_in_month; i++) {
     if (!byDay.get(i + 1)?.has_sale) continue;   // only days with sales uploaded
