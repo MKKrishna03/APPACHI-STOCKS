@@ -424,7 +424,7 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td>${r.employee_name || r.name}</td>
+        <td>${r.bank_name || r.employee_name || r.name}</td>
         <td>${r.account_number || '—'}</td>
         <td>₹${net.toLocaleString()}</td>
       `;

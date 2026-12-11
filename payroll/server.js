@@ -1872,10 +1872,21 @@ app.delete('/api/incentive-declared', async (req, res) => {
   } finally { client.release(); }
 });
 
+// Bank slips print the passbook name (employees.bank_name) — add the current one to each
+// row by employee_id, so declared / saved rows from before get it too.
+async function withBankNames(rows) {
+  if (!Array.isArray(rows) || !rows.length) return rows;
+  const ids = [...new Set(rows.map(r => String(r.employee_id ?? '').trim()).filter(Boolean))];
+  if (!ids.length) return rows;
+  const r = await pool.query(`SELECT TRIM(employee_id::text) AS id, bank_name FROM employees WHERE TRIM(employee_id::text) = ANY($1)`, [ids]);
+  const byId = new Map(r.rows.map(x => [x.id, x.bank_name]));
+  return rows.map(x => ({ ...x, bank_name: byId.get(String(x.employee_id ?? '').trim()) || null }));
+}
+
 app.get('/api/leave-incentive', async (req, res) => {
   const { month } = req.query;
   try {
-    const result = await computeLeaveIncentiveList(month);
+    const result = await withBankNames(await computeLeaveIncentiveList(month));
     res.json(result);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
@@ -1911,7 +1922,7 @@ app.get('/api/additional-incentive', async (req, res) => {
       `SELECT * FROM additional_incentives WHERE month=$1 AND incentive_name=$2 ORDER BY employee_name`,
       [month, name]
     );
-    res.json(result.rows);
+    res.json(await withBankNames(result.rows));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -2151,6 +2162,7 @@ app.get('/api/permission-incentive', async (req, res) => {
   const { month } = req.query;
   try {
     const result = await computePermissionIncentive(month);
+    result.incentiveList = await withBankNames(result.incentiveList);
     res.json(result);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
