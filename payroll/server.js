@@ -190,6 +190,9 @@ let dbReady = false;
           created_at  TIMESTAMPTZ DEFAULT NOW()
         )`);
       await pool.query(`CREATE INDEX IF NOT EXISTS incentive_mistakes_month_idx ON incentive_mistakes (month, employee_id)`);
+      // third kind: PCT — cuts that month's whole incentive by pct %
+      await pool.query('ALTER TABLE incentive_mistakes ADD COLUMN IF NOT EXISTS pct NUMERIC(5,2)');
+      await pool.query('ALTER TABLE incentive_mistakes DROP CONSTRAINT IF EXISTS incentive_mistakes_severity_check');
       // Rates / split (set once, owner can change) and the per-day sales weights from the uploaded reports
       await pool.query(`
         CREATE TABLE IF NOT EXISTS incentive_settings (
@@ -2764,16 +2767,19 @@ async function computeIncentiveAttendance(month) {
       pool.query('SELECT * FROM attendance WHERE year=$1 AND month=$2', [yr, mo]),
       pool.query('SELECT employee_id, employee_name, alias_name, gender, type, status FROM employees'),
       pool.query('SELECT employee_id, eligible, role, gold, silver FROM incentive_eligibility'),
-      pool.query('SELECT employee_id, day, severity FROM incentive_mistakes WHERE month=$1', [month]),
+      pool.query('SELECT employee_id, day, severity, pct FROM incentive_mistakes WHERE month=$1', [month]),
     ]);
     const empMap = new Map(emps.rows.map(e => [String(e.employee_id).trim(), e]));
     const elMap = new Map(elig.rows.map(e => [String(e.employee_id).trim(), e]));
-    const misMap = new Map();   // id -> { minorDays:Set, minor:n, major:n }
+    const misMap = new Map();   // id -> { minorDays:Set, minor:n, major:n, pctN:n, pct:% }
+    const blankMis = () => ({ minorDays: new Set(), minor: 0, major: 0, pctN: 0, pct: 0 });
     for (const m of mis.rows) {
       const id = String(m.employee_id).trim();
-      if (!misMap.has(id)) misMap.set(id, { minorDays: new Set(), minor: 0, major: 0 });
+      if (!misMap.has(id)) misMap.set(id, blankMis());
       const x = misMap.get(id);
-      if (m.severity === 'MAJOR') x.major++; else { x.minor++; x.minorDays.add(Number(m.day)); }
+      if (m.severity === 'MAJOR') x.major++;
+      else if (m.severity === 'PCT') { x.pctN++; x.pct += Number(m.pct) || 0; }
+      else { x.minor++; x.minorDays.add(Number(m.day)); }
     }
     const out = [];
     // last day of the month that at least half the staff have filled — blanks after it are days still to come
@@ -2791,7 +2797,7 @@ async function computeIncentiveAttendance(month) {
       if (s.other === daysInMonth) continue;   // empty row — not working that month
       const el = elMap.get(id) || {};
       const eligible = el.eligible === true;
-      const mx = misMap.get(id) || { minorDays: new Set(), minor: 0, major: 0 };
+      const mx = misMap.get(id) || blankMis();
       const minorOver = mx.minor > INCENTIVE_MINOR_ALLOWED;
       // present days that were NOT zeroed by a minor mistake
       const presentAfterMistakes = s.codes.filter((c, i) => c === 'P' && !mx.minorDays.has(i + 1)).length;
@@ -2809,7 +2815,8 @@ async function computeIncentiveAttendance(month) {
         eligible, role: el.role || null, gold: el.gold === true, silver: el.silver === true,
         present: s.present, full_leave: s.full + s.blank, blank_days: s.blank, half_days: s.half, other_days: s.other,
         leave: s.leave, over_limit: s.overLimit,
-        minor_mistakes: mx.minor, major_mistakes: mx.major, minor_days: [...mx.minorDays].sort((a, b) => a - b),
+        minor_mistakes: mx.minor, major_mistakes: mx.major,
+        pct_mistakes: mx.pctN, pct_cut: Math.min(100, Math.round(mx.pct * 100) / 100), minor_days: [...mx.minorDays].sort((a, b) => a - b),
         earning_days: result === 'OK' ? presentAfterMistakes : 0,
         result,
         codes: s.codes,
@@ -3180,6 +3187,16 @@ async function computeIncentiveLive(month) {
     x.gold_total = r2(x.gold_days.reduce((a, b) => a + b, 0));
     x.silver_total = r2(x.silver_days.reduce((a, b) => a + b, 0));
     x.total = r2(x.days.reduce((a, b) => a + b, 0));
+    // % cut penalties: the month's earnings are reduced by pct_cut % (every day scaled, so all sums still agree)
+    if (x.pct_cut > 0 && x.total > 0) {
+      const f = 1 - x.pct_cut / 100, gross = x.total;
+      x.gold_days = x.gold_days.map(v => r2(v * f)); x.silver_days = x.silver_days.map(v => r2(v * f));
+      x.days = x.days.map((v, i) => r2(x.gold_days[i] + x.silver_days[i]));
+      x.gold_total = r2(x.gold_days.reduce((a, b) => a + b, 0));
+      x.silver_total = r2(x.silver_days.reduce((a, b) => a + b, 0));
+      x.total = r2(x.days.reduce((a, b) => a + b, 0));
+      x.gross_total = gross; x.cut_amt = r2(gross - x.total);
+    }
   }
   return { month, mode, days_in_month: dim, leave_limit: att.leave_limit, minor_allowed: att.minor_allowed, settings, days, staff };
 }
@@ -3321,8 +3338,8 @@ app.get('/api/incentive/dashboard', async (req, res) => {
     const months = Array.from({ length: 6 }, (_, i) => { const d = new Date(yr, mo - 6 + i, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; });
     const [c, last, pen, penHist, have] = await Promise.all([
       computeIncentive(month), lastIncentiveUpload(),
-      pool.query('SELECT employee_id, day, type_name, severity FROM incentive_mistakes WHERE month=$1 ORDER BY day', [month]),
-      pool.query(`SELECT m.month, m.employee_id, COALESCE(NULLIF(e.alias_name,''), e.employee_name) AS name, m.type_name, m.severity
+      pool.query('SELECT employee_id, day, type_name, severity, pct FROM incentive_mistakes WHERE month=$1 ORDER BY day', [month]),
+      pool.query(`SELECT m.month, m.employee_id, COALESCE(NULLIF(e.alias_name,''), e.employee_name) AS name, m.type_name, m.severity, m.pct
                   FROM incentive_mistakes m LEFT JOIN employees e ON TRIM(e.employee_id::text) = TRIM(m.employee_id::text)
                   WHERE m.month = ANY($1) ORDER BY m.month`, [months]),
       pool.query(`SELECT to_char(sale_date,'YYYY-MM') m, COUNT(*)::int n FROM incentive_sales_day
@@ -3475,7 +3492,7 @@ app.get('/api/incentive/mistakes', async (req, res) => {
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
   try {
     const r = await pool.query(
-      'SELECT id, employee_id, day, type_id, type_name, severity, remark, created_at FROM incentive_mistakes WHERE month=$1 ORDER BY day, id', [month]);
+      'SELECT id, employee_id, day, type_id, type_name, severity, pct, remark, created_at FROM incentive_mistakes WHERE month=$1 ORDER BY day, id', [month]);
     res.json(r.rows);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });
@@ -3490,7 +3507,9 @@ app.post('/api/incentive/mistakes', async (req, res) => {
   if (!employee_id) return res.status(400).json({ error: 'Pick a staff' });
   const remark = String(b.remark || '').trim().slice(0, 500);
   const severity = String(b.severity || '').toUpperCase();
-  if (!['MINOR', 'MAJOR'].includes(severity)) return res.status(400).json({ error: 'Choose Minor or Major' });
+  if (!['MINOR', 'MAJOR', 'PCT'].includes(severity)) return res.status(400).json({ error: 'Choose Minor, Major or % Cut' });
+  const pct = severity === 'PCT' ? Math.round(Number(b.pct) * 100) / 100 : null;
+  if (severity === 'PCT' && !(pct > 0 && pct <= 100)) return res.status(400).json({ error: 'Enter the cut % (1 – 100)' });
   try {
     const [t, e] = await Promise.all([
       pool.query('SELECT id, name, severity FROM incentive_mistake_types WHERE id=$1', [Number(b.type_id)]),
@@ -3500,9 +3519,9 @@ app.post('/api/incentive/mistakes', async (req, res) => {
     if (!e.rows.length) return res.status(400).json({ error: 'Staff not found in Payroll' });
     const ty = t.rows[0];
     const r = await pool.query(
-      `INSERT INTO incentive_mistakes (month, employee_id, day, type_id, type_name, severity, remark)
-       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, employee_id, day, type_id, type_name, severity, remark, created_at`,
-      [month, employee_id, day, ty.id, ty.name, severity, remark || null]);
+      `INSERT INTO incentive_mistakes (month, employee_id, day, type_id, type_name, severity, pct, remark)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id, employee_id, day, type_id, type_name, severity, pct, remark, created_at`,
+      [month, employee_id, day, ty.id, ty.name, severity, pct, remark || null]);
     res.json(r.rows[0]);
   } catch (err) { res.status(500).json({ error: err.message }); }
 });

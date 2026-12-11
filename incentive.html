@@ -160,10 +160,11 @@
   .tg.mi { color: #e8a33d; background: color-mix(in srgb, #e8a33d 14%, transparent); }
   .tg.mi.bad { color: #e5534b; background: color-mix(in srgb, #e5534b 14%, transparent); }
   .tg.ma { color: #fff; background: #e5534b; }
+  .tg.pc { color: #a371f7; background: color-mix(in srgb, #a371f7 14%, transparent); }
 
   /* mistakes tab */
   .rule { font-size: 12px; color: var(--text-dim); }
-  .rule b { color: #e8a33d; } .rule b.mj { color: #e5534b; }
+  .rule b { color: #e8a33d; } .rule b.mj { color: #e5534b; } .rule b.pc { color: #a371f7; }
   .addcard { padding: 16px; margin-bottom: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); }
   .addtitle { font-size: 12px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 12px; }
   .fgrid { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
@@ -182,6 +183,9 @@
   .sevtag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font-size: 11px; font-weight: 800; letter-spacing: .03em; }
   .sevtag.MINOR { color: #e8a33d; background: color-mix(in srgb, #e8a33d 14%, transparent); }
   .sevtag.MAJOR { color: #fff; background: #e5534b; }
+  .sevtag.PCT { color: #a371f7; background: color-mix(in srgb, #a371f7 14%, transparent); }
+  .eff.pc { color: #a371f7; }
+  #mPctBox { min-width: 110px; width: 110px; }
   .eff { font-size: 12px; font-weight: 600; color: var(--text-dim); }
   .eff.z { color: #e5534b; }
   .del { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: none; color: var(--text-dim); cursor: pointer; display: grid; place-items: center; }
@@ -309,7 +313,7 @@
   .phr span { text-align: right; font-size: 12px; color: var(--text-dim); font-weight: 700; }
   .phb { display: flex; gap: 2px; height: 10px; }
   .phb i { display: block; height: 100%; border-radius: 2px; }
-  .phb i.mi { background: #e8a33d; } .phb i.ma { background: #e5534b; }
+  .phb i.mi { background: #e8a33d; } .phb i.ma { background: #e5534b; } .phb i.pc { background: #a371f7; }
   .drpick { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
   .drpick select { height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font: 700 15px 'Inter', sans-serif; text-transform: none; letter-spacing: 0; }
   #drPrev, #drNext { width: 44px; padding: 0; justify-content: center; font-size: 22px; }
@@ -527,6 +531,8 @@
   #mSev button { height: 32px; padding: 0 16px; }
   .seg.sev button.on[data-v="MINOR"] { color: #e8a33d; }
   .seg.sev button.on[data-v="MAJOR"] { color: #e5534b; }
+  .seg.sev button.on[data-v="PCT"] { color: #a371f7; }
+  .paygrid td.tot .cutm { margin-left: 4px; color: #a371f7; font-size: 10px; font-weight: 800; }
   .mbtns { display: flex; justify-content: flex-end; gap: 10px; }
   .ghost { height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--border); background: none; color: var(--text); font: 600 14px 'Inter', sans-serif; cursor: pointer; }
 
@@ -798,7 +804,7 @@
 
     <section id="misBox" hidden>
       <div class="toolbar">
-        <span class="rule"><b>Minor</b> → that day ₹0 · 4th minor → month ₹0 &nbsp;|&nbsp; <b class="mj">Major</b> → month ₹0</span>
+        <span class="rule"><b>Minor</b> → that day ₹0 · 4th minor → month ₹0 &nbsp;|&nbsp; <b class="mj">Major</b> → month ₹0 &nbsp;|&nbsp; <b class="pc">% Cut</b> → month total reduced by that %</span>
       </div>
 
       <form class="addcard" id="misForm" autocomplete="off">
@@ -811,8 +817,10 @@
             <div class="seg sev" id="mSev">
               <button type="button" data-v="MINOR">Minor <small>day ₹0</small></button>
               <button type="button" data-v="MAJOR">Major <small>month ₹0</small></button>
+              <button type="button" data-v="PCT">% Cut <small>month −%</small></button>
             </div>
           </div>
+          <label class="f" id="mPctBox" hidden><span>Cut %</span><input type="number" id="mPct" min="0.5" max="100" step="0.5" placeholder="e.g. 10"></label>
           <label class="f grow"><span>Remark</span><input type="text" id="mRemark" maxlength="500" placeholder="What happened (optional)"></label>
           <button type="submit" class="save" id="mAdd">
             <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add</span>
@@ -1190,7 +1198,8 @@ function renderAtt() {
     html += g.map(x => {
       const md = new Set(x.minor_days);
       const mkx = (x.minor_mistakes ? `<span class="tg mi ${x.minor_mistakes > allowed ? 'bad' : ''}">${x.minor_mistakes} minor</span>` : '')
-                + (x.major_mistakes ? `<span class="tg ma">${x.major_mistakes} major</span>` : '');
+                + (x.major_mistakes ? `<span class="tg ma">${x.major_mistakes} major</span>` : '')
+                + (x.pct_cut ? `<span class="tg pc">−${pctTxt(x.pct_cut)}%</span>` : '');
       return `<tr class="row ${k === 'OK' ? '' : 'no'}">
         <td class="num">${++i}</td><td class="num">${esc(x.employee_id)}</td>
         <td>${whoCell(x)}</td>
@@ -1215,6 +1224,7 @@ $('attView').addEventListener('click', ev => {
 
 // ── Mistakes ─────────────────────────────────────────────────────────────────
 const ADD_NEW = '__new__';
+function pctTxt(p) { return String(Math.round(Number(p) * 100) / 100); }
 function fillTypes(keep) {
   const opt = t => `<option value="${t.id}">${esc(t.name)}</option>`;
   $('mType').innerHTML = `<option value="">${types.length ? 'Choose penalty…' : 'No headings yet — add one'}</option>`
@@ -1239,11 +1249,16 @@ function renderMis() {
   const byId = new Map(att.staff.map(x => [x.employee_id, x]));
   // chips: per staff summary
   const per = new Map();
-  for (const m of mis) { const k = String(m.employee_id).trim(); if (!per.has(k)) per.set(k, { mi: 0, ma: 0 }); per.get(k)[m.severity === 'MAJOR' ? 'ma' : 'mi']++; }
+  for (const m of mis) {
+    const k = String(m.employee_id).trim(); if (!per.has(k)) per.set(k, { mi: 0, ma: 0, pc: 0 });
+    const c = per.get(k);
+    if (m.severity === 'PCT') c.pc += Number(m.pct) || 0; else c[m.severity === 'MAJOR' ? 'ma' : 'mi']++;
+  }
   const allowed = att.minor_allowed;
   $('misChips').innerHTML = [...per].map(([id, c]) => {
     const x = byId.get(id) || { name: id, alias: '' }, z = c.ma > 0 || c.mi > allowed;
-    return `<span class="chip ${z ? 'z' : ''}">${esc(x.alias || x.name)} <small>${c.mi ? `${c.mi}/${allowed} minor` : ''}${c.mi && c.ma ? ' · ' : ''}${c.ma ? `${c.ma} major` : ''}${z ? ' · ₹0 month' : ''}</small></span>`;
+    const bits = [c.mi ? `${c.mi}/${allowed} minor` : '', c.ma ? `${c.ma} major` : '', c.pc ? `−${pctTxt(Math.min(100, c.pc))}% month` : '', z ? '₹0 month' : ''].filter(Boolean);
+    return `<span class="chip ${z ? 'z' : ''}">${esc(x.alias || x.name)} <small>${bits.join(' · ')}</small></span>`;
   }).join('');
 
   if (!mis.length) { $('misRows').innerHTML = `<tr><td colspan="6" class="msg">No penalties recorded for ${esc(monName(month))}.</td></tr>`; return; }
@@ -1253,13 +1268,14 @@ function renderMis() {
     const id = String(m.employee_id).trim(), x = byId.get(id) || { name: id, alias: '', gender: '' };
     let eff;
     if (m.severity === 'MAJOR') eff = '<span class="eff z">Whole month ₹0</span>';
+    else if (m.severity === 'PCT') eff = `<span class="eff pc">Month total −${pctTxt(m.pct)}%</span>`;
     else { const n = (seen.get(id) || 0) + 1; seen.set(id, n);
       eff = n > allowed ? `<span class="eff z">Minor #${n} → whole month ₹0</span>` : `<span class="eff">Minor #${n} of ${allowed} → day ₹0</span>`; }
     const dt = new Date(y, mo - 1, m.day).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', weekday: 'short' });
     return `<tr class="row">
       <td class="num" style="width:auto">${esc(dt)}</td>
       <td>${whoCell(x)}</td>
-      <td><span class="sevtag ${m.severity}">${m.severity === 'MAJOR' ? 'Major' : 'Minor'}</span> &nbsp;${esc(m.type_name)}</td>
+      <td><span class="sevtag ${m.severity}">${m.severity === 'MAJOR' ? 'Major' : m.severity === 'PCT' ? `−${pctTxt(m.pct)}%` : 'Minor'}</span> &nbsp;${esc(m.type_name)}</td>
       <td class="rem">${esc(m.remark || '')}</td>
       <td>${eff}</td>
       <td><button type="button" class="del" data-del="${m.id}" title="Remove" aria-label="Remove"><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></td>
@@ -1276,6 +1292,13 @@ function updateWarn() {
   const day = $('mDate').value ? Number($('mDate').value.slice(8, 10)) : 0;
   let msg;
   if (mSev === 'MAJOR') { msg = `Major penalty → ${x.alias || x.name} gets ₹0 for the whole of ${monName(month)}.`; w.classList.add('bad'); }
+  else if (mSev === 'PCT') {
+    const p = Number($('mPct').value);
+    const had = mis.filter(m => String(m.employee_id).trim() === id && m.severity === 'PCT').reduce((a, m) => a + Number(m.pct || 0), 0);
+    if (!(p > 0)) msg = `Enter the cut % → ${x.alias || x.name}'s ${monName(month)} incentive is reduced by it.`;
+    else msg = `% Cut → ${x.alias || x.name}'s whole ${monName(month)} incentive is reduced by ${pctTxt(p)}%`
+      + (had ? ` (with earlier cuts: −${pctTxt(Math.min(100, had + p))}% in total).` : '.');
+  }
   else {
     const n = mis.filter(m => String(m.employee_id).trim() === id && m.severity === 'MINOR').length + 1;
     if (n > att.minor_allowed) { msg = `This is minor penalty #${n} → whole month ₹0 for ${x.alias || x.name}.`; w.classList.add('bad'); }
@@ -1285,7 +1308,13 @@ function updateWarn() {
   w.textContent = msg; w.hidden = false;
 }
 let mSev = '';
-function setMSev(v) { mSev = v; $('mSev').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); updateWarn(); }
+function setMSev(v) {
+  mSev = v; $('mSev').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  $('mPctBox').hidden = v !== 'PCT'; $('mPct').required = v === 'PCT';
+  if (v !== 'PCT') $('mPct').value = '';
+  updateWarn();
+}
+$('mPct').addEventListener('input', updateWarn);
 $('mSev').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) setMSev(b.dataset.v); });
 ['mStaff', 'mDate'].forEach(i => $(i).addEventListener('change', updateWarn));
 $('mType').addEventListener('change', () => {
@@ -1297,11 +1326,13 @@ $('misForm').addEventListener('submit', async ev => {
   ev.preventDefault();
   const employee_id = $('mStaff').value, type_id = Number($('mType').value), dv = $('mDate').value;
   if (!employee_id || !type_id || !dv) return toast('Choose staff, date and penalty', true);
-  if (!mSev) return toast('Choose Minor or Major', true);
+  if (!mSev) return toast('Choose Minor, Major or % Cut', true);
+  const pct = Number($('mPct').value);
+  if (mSev === 'PCT' && !(pct > 0 && pct <= 100)) return toast('Enter the cut % (1 – 100)', true);
   if (!dv.startsWith(month)) return toast(`Date must be in ${monName(month)}`, true);
   $('mAdd').disabled = true;
   try {
-    const row = await api('/payroll/api/incentive/mistakes', { method: 'POST', body: JSON.stringify({ month, employee_id, day: Number(dv.slice(8, 10)), type_id, severity: mSev, remark: $('mRemark').value }) });
+    const row = await api('/payroll/api/incentive/mistakes', { method: 'POST', body: JSON.stringify({ month, employee_id, day: Number(dv.slice(8, 10)), type_id, severity: mSev, pct: mSev === 'PCT' ? pct : undefined, remark: $('mRemark').value }) });
     mis.push(row); mis.sort((a, b) => a.day - b.day || a.id - b.id);
     // reset the whole form for the next penalty
     $('mStaff').value = ''; $('mDate').value = ''; $('mType').value = ''; $('mRemark').value = '';
@@ -1618,7 +1649,7 @@ function renderCalc() {
     if (x.minor_days.includes(i + 1)) return '<td class="M">P!</td>';
     return '<td class="z">0</td>';
   };
-  const line = x => `<tr class="row${pinned.has(String(x.employee_id)) ? ' pin' : ''}" data-emp="${esc(x.employee_id)}"><td class="nmc" title="Click to highlight"><b>${esc(x.alias || x.name)}</b><small>${esc(x.role || '—')}${x.result !== 'OK' ? ' · ₹0 month' : ''}</small></td><td class="tot">${inr(x[tkey])}${x.declared_amt ? `<span class="edm" title="Edited in History — declared ${esc(inr(x.declared_amt[tkey]))}">✎</span>` : ''}</td>${Array.from({ length: dim }, (_, i) => cell(x, i)).join('')}</tr>`;
+  const line = x => `<tr class="row${pinned.has(String(x.employee_id)) ? ' pin' : ''}" data-emp="${esc(x.employee_id)}"><td class="nmc" title="Click to highlight"><b>${esc(x.alias || x.name)}</b><small>${esc(x.role || '—')}${x.result !== 'OK' ? ' · ₹0 month' : ''}</small></td><td class="tot">${inr(x[tkey])}${x.pct_cut && x.gross_total ? `<span class="cutm" title="Penalty: −${pctTxt(x.pct_cut)}% — earned ${esc(inr(x.gross_total))}, cut ${esc(inr(x.cut_amt))}">−${pctTxt(x.pct_cut)}%</span>` : ''}${x.declared_amt ? `<span class="edm" title="Edited in History — declared ${esc(inr(x.declared_amt[tkey]))}">✎</span>` : ''}</td>${Array.from({ length: dim }, (_, i) => cell(x, i)).join('')}</tr>`;
   const groupRow = (t, n, cls) => `<tr class="grp ${cls}"><td class="nmc" colspan="2"><span class="gt"><i></i>${t}<span class="gc">${n} staff</span></span></td><td colspan="${dim}"></td></tr>`;
   const roleRank = r => ({ Sales: 0, Backend: 1, Supervisor: 2, Driver: 3 }[r] ?? 4);
   const nm = x => String(x.alias || x.name || '');
@@ -1788,8 +1819,8 @@ function renderDash() {
   const reason = { OVER_LIMIT: 'more than 4 leave', MAJOR_MISTAKE: 'major penalty', MINOR_LIMIT: '4+ minor penalties' };
   const nm = id => { const s = D.staff.find(x => String(x.employee_id) === String(id)); return s ? (s.alias || s.name) : id; };
   if (zero.length) al.push(['bad', '₹0', `${zero.length} eligible staff get ₹0 this month`, zero.map(x => `${esc(x.alias || x.name)} (${reason[x.result] || x.result})`).join(', ')]);
-  const minor = D.penalties.filter(p => p.severity === 'MINOR'), major = D.penalties.filter(p => p.severity === 'MAJOR');
-  if (D.penalties.length) al.push([major.length ? 'bad' : 'warn', '⚠', `${D.penalties.length} penalt${D.penalties.length > 1 ? 'ies' : 'y'} recorded`, `${minor.length} minor · ${major.length} major — ${[...new Set(D.penalties.map(p => nm(p.employee_id)))].map(esc).join(', ')}`]);
+  const minor = D.penalties.filter(p => p.severity === 'MINOR'), major = D.penalties.filter(p => p.severity === 'MAJOR'), pcut = D.penalties.filter(p => p.severity === 'PCT');
+  if (D.penalties.length) al.push([major.length ? 'bad' : 'warn', '⚠', `${D.penalties.length} penalt${D.penalties.length > 1 ? 'ies' : 'y'} recorded`, `${minor.length} minor · ${major.length} major${pcut.length ? ` · ${pcut.length} % cut` : ''} —${[...new Set(D.penalties.map(p => nm(p.employee_id)))].map(esc).join(', ')}`]);
   else al.push(['good', '✓', 'No penalties', 'none recorded this month']);
   const unpaid = sale.reduce((a, x) => a + (x.unpaid || 0), 0);
   if (unpaid > 0.005) al.push(['warn', '!', `${inr(unpaid)} not paid out`, 'days where no one in a team earned']);
@@ -1921,10 +1952,12 @@ function renderDash2() {
   if (!PH.length) $('dPen').innerHTML = empty('No penalties in the last 6 months. ✓');
   else {
     const byHead = {}, byStaff = {};
-    PH.forEach(p => { const h = byHead[p.type_name] ||= { mi: 0, ma: 0 }; h[p.severity === 'MAJOR' ? 'ma' : 'mi']++; const s = byStaff[p.name || p.employee_id] ||= { mi: 0, ma: 0 }; s[p.severity === 'MAJOR' ? 'ma' : 'mi']++; });
-    const list = (o, t) => { const e = Object.entries(o).sort((a, b) => (b[1].mi + b[1].ma) - (a[1].mi + a[1].ma)).slice(0, 6), mx = e.length ? e[0][1].mi + e[0][1].ma : 1;
-      return `<div class="ph"><div class="pht">${t}</div>${e.map(([k, v]) => `<div class="phr"><b>${esc(k)}</b><div class="phb"><i class="mi" style="width:${v.mi * 100 / mx}%"></i><i class="ma" style="width:${v.ma * 100 / mx}%"></i></div><span>${v.mi ? v.mi + ' minor' : ''}${v.mi && v.ma ? ' · ' : ''}${v.ma ? v.ma + ' major' : ''}</span></div>`).join('')}</div>`; };
-    $('dPen').innerHTML = `<div class="dleg"><span><i style="background:#e8a33d"></i>Minor</span><span><i style="background:#e5534b"></i>Major</span></div>` + list(byHead, 'Most used headings') + list(byStaff, 'Staff with most penalties');
+    const sk = p => p.severity === 'MAJOR' ? 'ma' : p.severity === 'PCT' ? 'pc' : 'mi';
+    PH.forEach(p => { const h = byHead[p.type_name] ||= { mi: 0, ma: 0, pc: 0 }; h[sk(p)]++; const s = byStaff[p.name || p.employee_id] ||= { mi: 0, ma: 0, pc: 0 }; s[sk(p)]++; });
+    const tot = v => v.mi + v.ma + v.pc;
+    const list = (o, t) => { const e = Object.entries(o).sort((a, b) => tot(b[1]) - tot(a[1])).slice(0, 6), mx = e.length ? tot(e[0][1]) : 1;
+      return `<div class="ph"><div class="pht">${t}</div>${e.map(([k, v]) => `<div class="phr"><b>${esc(k)}</b><div class="phb"><i class="mi" style="width:${v.mi * 100 / mx}%"></i><i class="ma" style="width:${v.ma * 100 / mx}%"></i><i class="pc" style="width:${v.pc * 100 / mx}%"></i></div><span>${[v.mi ? v.mi + ' minor' : '', v.ma ? v.ma + ' major' : '', v.pc ? v.pc + ' % cut' : ''].filter(Boolean).join(' · ')}</span></div>`).join('')}</div>`; };
+    $('dPen').innerHTML = `<div class="dleg"><span><i style="background:#e8a33d"></i>Minor</span><span><i style="background:#e5534b"></i>Major</span><span><i style="background:#a371f7"></i>% Cut</span></div>` + list(byHead, 'Most used headings') + list(byStaff, 'Staff with most penalties');
   }
 }
 $('cPrint').onclick = () => window.print();
