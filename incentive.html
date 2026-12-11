@@ -576,6 +576,26 @@
     .toolbar { position: static; } .search { flex: 1 1 100%; } .spacer { display: none; }
     .stat .val { font-size: 26px; }
   }
+  /* Calculation — phone view */
+  .mobcal { display: none; }
+  @media (max-width: 700px) {
+    #calBox .mobcal { display: flex; flex-direction: column; gap: 12px; }
+    #calBox #gridWrap, #calBox #calStats, #calBox #unpinAll { display: none !important; }
+  }
+  .mc-hero { display: flex; flex-direction: column; gap: 4px; padding: 16px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 8%, var(--panel)); }
+  .mc-hero span { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+  .mc-hero b { font-family: 'Fraunces', serif; font-size: 32px; color: var(--accent); }
+  .mc-hero small { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+  .mc-pick { min-width: 0; }
+  .mc-list { border: 1px solid var(--border); border-radius: 14px; background: var(--panel); overflow: hidden; }
+  .mc-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; border-bottom: 1px solid var(--border); font-size: 14px; }
+  .mc-row span { color: var(--text-dim); font-weight: 600; }
+  .mc-row b { font-variant-numeric: tabular-nums; }
+  .mc-row.lv b { color: var(--text-dim); font-weight: 600; }
+  .mc-row.cut b { color: #a371f7; }
+  .mc-row.tot { border-bottom: 0; background: color-mix(in srgb, var(--accent) 10%, transparent); font-size: 16px; }
+  .mc-row.tot span { color: var(--text); font-weight: 800; } .mc-row.tot b { color: var(--accent); font-size: 18px; }
+  .mc-empty { padding: 18px 16px; color: var(--text-dim); font-size: 13px; }
 </style>
 </head>
 <body>
@@ -799,6 +819,12 @@
       </div>
       <div class="tbl-wrap grid-wrap fitwrap" id="gridWrap">
         <table class="paygrid" id="payGrid"></table>
+      </div>
+      <!-- phone view: month total, pick a staff, then date → amount one under another, total at the end -->
+      <div class="mobcal" id="mobCal">
+        <div class="mc-hero"><span id="mcMon">Incentive for the month</span><b id="mcTotal">₹0</b><small id="mcSub"></small></div>
+        <label class="f mc-pick"><span>Staff</span><select id="mcStaff"></select></label>
+        <div class="mc-list" id="mcList"></div>
       </div>
     </section>
 
@@ -1664,7 +1690,45 @@ function renderCalc() {
   const foot = `<tfoot><tr><td class="nmc">Day total</td><td class="tot">${inr(C.staff.reduce((a, x) => a + x[tkey], 0))}</td>${Array.from({ length: dim }, (_, i) => `<td>${byDay.get(i + 1)?.has_sale ? dayTot(i).toFixed(0) : ''}</td>`).join('')}</tr></tfoot>`;
   $('payGrid').innerHTML = head + `<tbody>${body || `<tr><td colspan="${dim + 2}" class="msg">No eligible staff.</td></tr>`}</tbody>` + foot;
   fitGrid();
+
+  // ── phone view ──
+  const metalTxt = calMetal === 'all' ? '' : calMetal === 'gold' ? ' · Gold' : ' · Silver';
+  $('mcMon').textContent = `Incentive for ${monName(month)}${metalTxt}`;
+  $('mcTotal').textContent = inr(C.staff.reduce((a, x) => a + x[tkey], 0));
+  $('mcSub').textContent = `${paidStaff.length} staff · ${saleDays} day${saleDays === 1 ? '' : 's'} uploaded${C.declared ? ' · 🔒 Declared' : ''}`;
+  const people = [...earn, ...zero];
+  const prev = $('mcStaff').value;
+  $('mcStaff').innerHTML = people.length
+    ? people.map(x => `<option value="${esc(x.employee_id)}">${esc(x.alias || x.name)} — ${esc(inr(x[tkey]))}</option>`).join('')
+    : '<option value="">No eligible staff</option>';
+  if (people.some(x => String(x.employee_id) === prev)) $('mcStaff').value = prev;
+  renderMobStaff();
 }
+// date → amount rows for the staff picked in the phone view, total at the end
+function renderMobStaff() {
+  const C = calc; if (!C) return;
+  const x = C.staff.find(s => String(s.employee_id) === $('mcStaff').value);
+  if (!x) { $('mcList').innerHTML = '<div class="mc-empty">No staff to show.</div>'; return; }
+  const [y, mo] = month.split('-').map(Number);
+  const key = calMetal === 'all' ? 'days' : calMetal + '_days', tkey = calMetal === 'all' ? 'total' : calMetal + '_total';
+  const byDay = new Map(C.days.map(d => [d.day, d]));
+  const dname = d => new Date(y, mo - 1, d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', weekday: 'short' });
+  let rows = '';
+  for (let i = 0; i < C.days_in_month; i++) {
+    if (!byDay.get(i + 1)?.has_sale) continue;   // only days with sales uploaded
+    const v = x[key][i], c = x.codes[i] || '';
+    const lv = c === 'LR' || c === 'LU' ? 'Leave' : c.startsWith('H') ? 'Half day' : !c ? 'Not marked' : x.minor_days.includes(i + 1) ? 'Penalty' : '';
+    rows += v > 0
+      ? `<div class="mc-row"><span>${esc(dname(i + 1))}</span><b>${esc(inr(v))}</b></div>`
+      : `<div class="mc-row lv"><span>${esc(dname(i + 1))}</span><b>${lv ? esc(lv) + ' · ' : ''}₹0</b></div>`;
+  }
+  if (!rows) rows = '<div class="mc-empty">No sales uploaded yet this month.</div>';
+  if (x.result !== 'OK' && x.eligible) rows += `<div class="mc-row lv"><span>₹0 this month</span><b>${esc({ OVER_LIMIT: 'leave over limit', MAJOR_MISTAKE: 'major penalty', MINOR_LIMIT: 'too many minor penalties' }[x.result] || x.result)}</b></div>`;
+  if (x.pct_cut && x.gross_total) rows += `<div class="mc-row cut"><span>Penalty −${pctTxt(x.pct_cut)}% (already taken from the days above)</span><b>−${esc(inr(x.cut_amt))}</b></div>`;
+  rows += `<div class="mc-row tot"><span>Total</span><b>${esc(inr(x[tkey]))}</b></div>`;
+  $('mcList').innerHTML = rows;
+}
+$('mcStaff').addEventListener('change', renderMobStaff);
 $('calMetal').addEventListener('click', ev => {
   const b = ev.target.closest('button'); if (!b) return;
   calMetal = b.dataset.v; $('calMetal').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
