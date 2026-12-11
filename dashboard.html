@@ -283,8 +283,26 @@ body{min-height:100%;width:100%;overflow-x:hidden;background:var(--bg);color:var
 /* ── Salary section ── */
 .salary-section{display:none;padding:18px 18px calc(100px + env(safe-area-inset-bottom,0px))}
 /* opened from Home's PAYROLL / SALES tile: that section from the first paint, never a Stocks flash */
-html.sec-salary #stocksSection,html.sec-sales #stocksSection{display:none}
-html.sec-salary #salarySection,html.sec-sales #salesSection{display:block}
+html.sec-salary #stocksSection,html.sec-sales #stocksSection,html.sec-incentive #stocksSection{display:none}
+html.sec-salary #salarySection,html.sec-sales #salesSection,html.sec-incentive #incentiveSection{display:block}
+/* ── Incentive section (own Monthly Incentive: date → amount, total) ── */
+.inc-hero{display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));background:color-mix(in srgb,var(--accent) 8%,var(--panel));margin-bottom:14px}
+.inc-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.inc-hero-lbl{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--text-dim)}
+.inc-hero-val{font-family:'Space Grotesk',monospace;font-size:32px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+.inc-hero-sub{font-size:12px;font-weight:600;color:var(--text-dim)}
+.inc-arrows{display:flex;gap:6px}
+.inc-arrows button{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--panel-elev);color:var(--text);font-size:16px;cursor:pointer}
+.inc-arrows button:disabled{opacity:.35;cursor:default}
+.inc-pick{width:100%;padding:12px 14px;margin-bottom:14px;background:var(--panel-elev);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:inherit}
+.inc-list{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.inc-row{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border);font-size:14px}
+.inc-row span{color:var(--text-dim);font-weight:600}
+.inc-row b{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;color:var(--text)}
+.inc-row.lv b{color:var(--text-dim);font-weight:600;font-family:inherit;font-size:13px}
+.inc-row.cut b{color:#a371f7}
+.inc-row.tot{border-bottom:0;background:color-mix(in srgb,var(--accent) 10%,transparent);font-size:16px}
+.inc-row.tot span{color:var(--text);font-weight:800}.inc-row.tot b{color:var(--accent);font-size:19px}
 .sal-search-wrap{position:relative;margin-bottom:16px}
 .sal-search-input{width:100%;padding:12px 14px;background:var(--panel-elev);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:inherit;outline:none;box-sizing:border-box}
 .sal-search-input:focus{border-color:var(--accent)}
@@ -551,7 +569,7 @@ html.sec-salary #salarySection,html.sec-sales #salesSection{display:block}
   }
 }
 </style>
-<script>(function(){var s=new URLSearchParams(location.search).get('section');if(s==='salary'||s==='sales')document.documentElement.classList.add('sec-'+s);})();</script>
+<script>(function(){var s=new URLSearchParams(location.search).get('section');if(s==='salary'||s==='sales'||s==='incentive')document.documentElement.classList.add('sec-'+s);})();</script>
 </head>
 <body>
 <div class="app">
@@ -693,6 +711,20 @@ html.sec-salary #salarySection,html.sec-sales #salesSection{display:block}
         <div class="sal-search-dropdown" id="salSearchDropdown"></div>
       </div>
       <div id="salBody" class="sal-empty" data-i18n="loadingText">Loading&hellip;</div>
+    </div>
+
+    <!-- Incentive section: own Monthly Incentive (owner can pick any staff) -->
+    <div class="salary-section" id="incentiveSection">
+      <div class="inc-hero">
+        <div class="inc-hero-top">
+          <span class="inc-hero-lbl" id="incMon">Incentive for the month</span>
+          <span class="inc-arrows"><button type="button" id="incPrev" aria-label="Previous month">&#8249;</button><button type="button" id="incNext" aria-label="Next month">&#8250;</button></span>
+        </div>
+        <span class="inc-hero-val" id="incTotal">—</span>
+        <span class="inc-hero-sub" id="incSub"></span>
+      </div>
+      <select class="inc-pick" id="incPick" style="display:none" aria-label="Staff"></select>
+      <div id="incBody" class="sal-empty">Loading&hellip;</div>
     </div>
 
     <!-- Sales section (appachi-sales Firestore, today only) -->
@@ -1309,10 +1341,12 @@ function switchDashSection(section) {
   // Salary / Sales follow the owner's tick list (Payroll / Sales full or mobile)
   const pg = (_me && Array.isArray(_me.pages)) ? _me.pages : [];
   const may = k => (_me && _me.role === 'OWNER') || pg.includes(k) || pg.includes(k + '_me');
-  if ((section === 'salary' && !may('payroll')) || (section === 'sales' && !may('sales'))) section = 'stocks';
+  if ((section === 'salary' && !may('payroll')) || (section === 'sales' && !may('sales')) || (section === 'incentive' && !may('incentive'))) section = 'stocks';
   document.getElementById('stocksSection').style.display = section === 'stocks' ? '' : 'none';
   document.getElementById('salarySection').style.display = section === 'salary' ? 'block' : 'none';
   document.getElementById('salesSection').style.display  = section === 'sales'  ? 'block' : 'none';
+  document.getElementById('incentiveSection').style.display = section === 'incentive' ? 'block' : 'none';
+  if (section === 'incentive') initIncentiveTab();
   if (section === 'salary') {
     // Payroll is a separate free-tier Render service that sleeps when idle —
     // ping it the instant the tab opens so its dyno starts waking up right
@@ -1321,6 +1355,84 @@ function switchDashSection(section) {
     initSalaryTab();
   }
   if (section === 'sales') initSalesTab();
+}
+
+/* ── Incentive tab: own Monthly Incentive — month total on top, date → amount
+   one under another, total at the end. Staff are locked to their own ID
+   server-side (/api/my-incentive); the OWNER gets a staff picker. ── */
+let _incMonth = null, _incPick = '', _incBound = false, _incSeq = 0;
+const _incEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const _incRs = n => '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const _incMonName = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' }); };
+const _incShift = (m, n) => { let [y, mo] = m.split('-').map(Number); mo += n; while (mo > 12) { mo -= 12; y++; } while (mo < 1) { mo += 12; y--; } return `${y}-${String(mo).padStart(2, '0')}`; };
+
+function initIncentiveTab() {
+  if (!_incBound) {
+    _incBound = true;
+    document.getElementById('incPrev').onclick = () => { if (_incMonth) loadIncentive(_incShift(_incMonth, -1)); };
+    document.getElementById('incNext').onclick = () => { if (_incMonth) loadIncentive(_incShift(_incMonth, 1)); };
+    document.getElementById('incPick').onchange = ev => { _incPick = ev.target.value; loadIncentive(_incMonth); };
+  }
+  loadIncentive(_incMonth);
+}
+
+async function loadIncentive(month) {
+  const seq = ++_incSeq, body = document.getElementById('incBody');
+  body.className = 'sal-empty'; body.innerHTML = 'Loading&hellip;';
+  const q = new URLSearchParams();
+  if (month) q.set('month', month);
+  if (_incPick) q.set('employee_id', _incPick);
+  try {
+    const r = await fetch('/api/my-incentive?' + q);
+    const d = await r.json().catch(() => ({}));
+    if (seq !== _incSeq) return;
+    if (!r.ok) { body.textContent = d.error || 'Could not load the incentive.'; return; }
+    _incMonth = d.month;
+    renderIncentive(d);
+  } catch {
+    if (seq === _incSeq) body.textContent = 'Network error — pull down or reopen to try again.';
+  }
+}
+
+function renderIncentive(d) {
+  const [y, mo] = d.month.split('-').map(Number);
+  document.getElementById('incMon').textContent = 'Incentive for ' + _incMonName(d.month);
+  document.getElementById('incPrev').disabled = d.month <= d.min_month;
+  document.getElementById('incNext').disabled = d.month >= d.max_month;
+  // owner: pick any eligible staff
+  const pick = document.getElementById('incPick');
+  if (d.staff) {
+    pick.style.display = '';
+    pick.innerHTML = '<option value="">Choose staff…</option>' + d.staff.map(s =>
+      `<option value="${_incEsc(s.employee_id)}">${_incEsc(s.name)} — ${_incEsc(_incRs(s.total))}</option>`).join('');
+    pick.value = _incPick && d.staff.some(s => String(s.employee_id) === _incPick) ? _incPick : '';
+  }
+  const x = d.me, body = document.getElementById('incBody');
+  if (!x) {
+    document.getElementById('incTotal').textContent = d.staff ? _incRs(d.staff.reduce((a, s) => a + (Number(s.total) || 0), 0)) : '—';
+    document.getElementById('incSub').textContent = d.staff ? `All staff · ${d.staff.length} eligible` : '';
+    body.className = 'sal-empty';
+    body.textContent = d.staff ? 'Choose a staff above to see their days.' : 'You are not in the Monthly Incentive for this month.';
+    return;
+  }
+  document.getElementById('incTotal').textContent = _incRs(x.total);
+  document.getElementById('incSub').textContent = `${x.name}${d.declared ? ' · 🔒 Final' : ' · updates as sales are uploaded'}`;
+  const dname = n => new Date(y, mo - 1, n).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  let rows = '';
+  for (const r of x.days) {
+    const c = r.code;
+    const why = c === 'LR' || c === 'LU' ? 'Leave' : c.startsWith('H') ? 'Half day' : !c ? 'Not marked' : r.penalty ? 'Penalty' : '';
+    rows += r.amount > 0
+      ? `<div class="inc-row"><span>${dname(r.day)}</span><b>${_incRs(r.amount)}</b></div>`
+      : `<div class="inc-row lv"><span>${dname(r.day)}</span><b>${why ? why + ' · ' : ''}₹0</b></div>`;
+  }
+  if (!x.days.length) rows = '<div class="inc-row lv"><span>No sales uploaded yet this month</span><b></b></div>';
+  const zeroWhy = { OVER_LIMIT: 'leave over limit', MAJOR_MISTAKE: 'major penalty', MINOR_LIMIT: 'too many minor penalties' }[x.result];
+  if (zeroWhy) rows += `<div class="inc-row lv"><span>₹0 this month</span><b>${zeroWhy}</b></div>`;
+  if (x.pct_cut && x.cut_amt) rows += `<div class="inc-row cut"><span>Penalty −${Math.round(x.pct_cut * 100) / 100}% (already taken)</span><b>−${_incRs(x.cut_amt)}</b></div>`;
+  rows += `<div class="inc-row tot"><span>Total</span><b>${_incRs(x.total)}</b></div>`;
+  body.className = 'inc-list';
+  body.innerHTML = rows;
 }
 
 /* ── Salary tab (Payroll app integration) ──
@@ -3424,12 +3536,12 @@ async function loadRateBoard() {
     const secParam = new URLSearchParams(location.search).get('section');
     const _pg = Array.isArray(_me.pages) ? _me.pages : [];
     const _may = k => _me.role === 'OWNER' || _pg.includes(k) || _pg.includes(k + '_me');
-    if ((secParam === 'salary' && _may('payroll')) || (secParam === 'sales' && _may('sales'))) {
-      document.documentElement.classList.remove('sec-salary', 'sec-sales');
+    if ((secParam === 'salary' && _may('payroll')) || (secParam === 'sales' && _may('sales')) || (secParam === 'incentive' && _may('incentive'))) {
+      document.documentElement.classList.remove('sec-salary', 'sec-sales', 'sec-incentive');
       switchDashSection(secParam);
       return;
     }
-    document.documentElement.classList.remove('sec-salary', 'sec-sales'); // no access → normal Stocks
+    document.documentElement.classList.remove('sec-salary', 'sec-sales', 'sec-incentive'); // no access → normal Stocks
 
     // Greeting
     const greet = document.getElementById('greetText');

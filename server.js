@@ -2304,6 +2304,80 @@ app.get('/api/salary/:employeeId', async (req, res) => {
   }
 });
 
+// ─── Incentive mobile: own Monthly Incentive (date → amount, total) ─────────
+// Staff with the 'incentive_me' (or full 'incentive') tick see only their own;
+// the OWNER can pick anyone. Staff see December 2026 onwards.
+const INC_ME_FROM = '2026-12';
+app.get('/api/my-incentive', async (req, res) => {
+  const { userId, role } = req.session;
+  const isOwner = role === 'OWNER';
+  if (!isOwner && !hasPage(userId, role, 'incentive_me') && !hasPage(userId, role, 'incentive')) {
+    return res.status(403).json({ error: 'No Incentive access' });
+  }
+  const todayIST = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  let month = String(req.query.month || todayIST.slice(0, 7));
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
+  const minMonth = isOwner ? '2000-01' : INC_ME_FROM, maxMonth = todayIST.slice(0, 7);
+  if (month < minMonth) month = minMonth;
+  if (month > maxMonth) month = maxMonth;
+  const targetId = isOwner && req.query.employee_id ? String(req.query.employee_id).trim() : String(userId);
+  try {
+    const r = await fetchPayroll(`${PAYROLL_BASE_URL}/api/incentive/calc?month=${month}`, { signal: AbortSignal.timeout(55000) });
+    const C = await r.json().catch(() => ({}));
+    if (!r.ok) return res.status(r.status).json({ error: C.error || `Payroll service error (HTTP ${r.status})` });
+    const eligible = (C.staff || []).filter(x => x.eligible);
+    const x = eligible.find(s => String(s.employee_id).trim() === targetId);
+    const nm = s => s.alias || s.name;
+    const out = {
+      month, min_month: minMonth, max_month: maxMonth, declared: !!C.declared, mode: C.mode || 'daily',
+      staff: isOwner ? eligible.map(s => ({ employee_id: s.employee_id, name: nm(s), total: s.total }))
+                          .sort((a, b) => a.name.localeCompare(b.name)) : undefined,
+      me: null,
+    };
+    if (x) {
+      const saleDays = new Set((C.days || []).filter(d => d.has_sale).map(d => d.day));
+      out.me = {
+        employee_id: x.employee_id, name: nm(x), role: x.role, result: x.result,
+        total: x.total, gold_total: x.gold_total, silver_total: x.silver_total,
+        pct_cut: x.pct_cut || 0, cut_amt: x.cut_amt || 0,
+        days: x.days.map((amt, i) => ({ day: i + 1, amount: amt, code: x.codes[i] || '', penalty: (x.minor_days || []).includes(i + 1) }))
+                    .filter(d => saleDays.has(d.day)),
+      };
+    }
+    res.json(out);
+  } catch (err) {
+    res.status(502).json({ error: 'Could not reach the payroll service. Please try again in a moment.' });
+  }
+});
+
+// One time only: give "Incentive mobile" to the staff who are eligible in December 2026.
+// After that the owner manages the tick in Staff Master (marker row keeps it from re-running).
+async function seedIncentiveMeDec2026() {
+  const MARK = '__inc_me_2026_12';
+  const done = await db.execute({ sql: `SELECT 1 FROM page_access WHERE emp_id = 0 AND page = ?`, args: [MARK] });
+  if (done.rows.length) return true;
+  const r = await fetchPayroll(`${PAYROLL_BASE_URL}/api/incentive/attendance?month=2026-12`, { signal: AbortSignal.timeout(55000) });
+  if (!r.ok) throw new Error('payroll HTTP ' + r.status);
+  const A = await r.json();
+  const ids = (A.staff || []).filter(x => x.eligible).map(x => Number(String(x.employee_id).trim())).filter(Number.isInteger);
+  const now = new Date().toISOString();
+  const stmts = ids.map(id => ({
+    sql: `INSERT OR IGNORE INTO page_access (emp_id, page, set_at, set_by) SELECT id, 'incentive_me', ?, 'system' FROM employees WHERE id = ?`,
+    args: [now, id],
+  }));
+  stmts.push({ sql: `INSERT OR IGNORE INTO page_access (emp_id, page, set_at, set_by) VALUES (0, ?, ?, 'system')`, args: [MARK, now] });
+  await db.batch(stmts, 'write');
+  await loadPageAccess();
+  console.log(`✅ Incentive mobile given to ${ids.length} staff eligible in December 2026`);
+  return true;
+}
+(function runIncSeed(tries) {
+  setTimeout(() => seedIncentiveMeDec2026().catch(err => {
+    console.error('Incentive mobile seed failed:', err.message);
+    if (tries > 1) runIncSeed(tries - 1);
+  }), 30000);
+})(6);
+
 // ─── Tomorrow's date in IST (server-authoritative) — assignments are for next day
 app.get('/api/today', (_req, res) => {
   // Anchored entirely in IST's own calendar — pull IST's year/month/day via

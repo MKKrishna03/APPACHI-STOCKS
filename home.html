@@ -223,18 +223,28 @@
     // STOCKS covers the pages inside it: the tile opens the first one they have
     const stocksIn = [['stocks', '/'], ['stock_entry', '/stock-entry.html'], ['leaves', '/leaves.html'], ['reorder', '/reorder.html']].find(([k]) => pages.includes(k));
     let shown = 0;
-    // PAYROLL / SALES: full page if ticked; otherwise "mobile" (payroll_me / sales_me)
-    // opens their own Salary / Sales tab inside Stocks
-    const ownTab = { payroll: '/?section=salary', sales: '/?section=sales' };
+    // PAYROLL / SALES / INCENTIVE: full page if ticked; otherwise "mobile" (payroll_me / sales_me / incentive_me)
+    // opens their own Salary / Sales / Incentive tab inside Stocks
+    const ownTab = { payroll: '/?section=salary', sales: '/?section=sales', incentive: '/?section=incentive' };
+    const ownSub = { payroll: 'Your salary', sales: 'Your sales', incentive: 'Your incentive' };
     document.querySelectorAll('.choice[data-page]').forEach(a => {
       const k = a.dataset.page;
       const viaTab = ownTab[k] && !pages.includes(k) && pages.includes(k + '_me') && pages.includes('stocks');
       const ok = !me.waiting && (k === 'stocks' ? !!stocksIn : pages.includes(k) || viaTab);
-      if (viaTab) { a.href = ownTab[k]; const sub = a.querySelector('.choice-sub'); if (sub) sub.textContent = k === 'payroll' ? 'Your salary' : 'Your sales'; }
+      if (viaTab) { a.href = ownTab[k]; const sub = a.querySelector('.choice-sub'); if (sub) sub.textContent = ownSub[k]; }
       if (k === 'stocks' && stocksIn) a.href = stocksIn[1];
       a.hidden = !ok; if (ok) shown++;
     });
     if (!shown) document.getElementById('noPages').hidden = false;
+  }
+  // Owner on a phone: PAYROLL and MONTHLY INCENTIVE open the same mobile view staff get
+  // (with a staff picker); on a computer they stay the full pages.
+  if (isOwner && (isNative || matchMedia('(max-width: 700px)').matches)) {
+    const tab = { payroll: '/?section=salary', incentive: '/?section=incentive' };
+    for (const k of Object.keys(tab)) {
+      const a = document.querySelector(`.choice[data-page="${k}"]`);
+      if (a) a.href = tab[k];
+    }
   }
   // My Money is personal — only employee 74 sees the tile (not other owners / admin login)
   const mm = document.querySelector('.choice[href="/money.html"]');
