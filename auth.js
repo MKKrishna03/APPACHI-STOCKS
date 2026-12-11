@@ -687,15 +687,44 @@ function _showReassignSpinner(reassigned) {
   setTimeout(() => window.location.reload(), 2400);
 }
 
+// Staff must re-enter their PIN to cancel (the server refuses without it —
+// same accidental-tap protection as booking). The first tap swaps the button
+// for a PIN box + OK in the same row; the server's answer is shown under it.
 async function cancelLeave(id, btn) {
-  btn.disabled = true; btn.textContent = '…';
-  try {
-    const r = await fetch(`/api/my-leaves/${id}`, { method: 'DELETE' });
-    const d = await r.json();
-    if (r.ok) {
-      loadMyLeaves(); // will show ⏳ Awaiting Approval if pending, or remove entry if approved
-    } else {
-      btn.disabled = false; btn.textContent = 'Cancel';
-    }
-  } catch { btn.disabled = false; btn.textContent = 'Cancel'; }
+  const row = btn.parentElement;
+  if (!row || row.querySelector('.lv-cancel-pin')) return;
+  const box = document.createElement('span');
+  box.className = 'lv-cancel-pin';
+  box.style.cssText = 'display:flex;flex-direction:column;align-items:flex-end;gap:4px';
+  box.innerHTML = `
+    <span style="display:flex;gap:6px;align-items:center">
+      <input type="password" inputmode="numeric" autocomplete="off" placeholder="PIN"
+        style="width:70px;font-size:12px;padding:4px 8px;background:#0d1117;border:1px solid #222d3d;border-radius:6px;color:#e6edf3;font-family:inherit">
+      <button type="button" data-act="ok" style="font-size:10px;padding:4px 10px;background:rgba(255,93,93,0.15);border:1px solid rgba(255,93,93,0.3);border-radius:6px;color:#ff5d5d;cursor:pointer;font-family:inherit">OK</button>
+      <button type="button" data-act="back" title="Keep this leave" style="font-size:12px;padding:2px 6px;background:none;border:none;color:#8b98a8;cursor:pointer">✕</button>
+    </span>
+    <span data-msg style="font-size:10px;color:#ff5d5d;min-height:0"></span>`;
+  btn.replaceWith(box);
+  const inp = box.querySelector('input'), ok = box.querySelector('[data-act="ok"]'), msg = box.querySelector('[data-msg]');
+  const restore = () => box.replaceWith(btn);
+  box.querySelector('[data-act="back"]').onclick = restore;
+  inp.focus();
+
+  const send = async () => {
+    const pin = inp.value.trim();
+    if (!pin) { msg.textContent = 'Enter your PIN.'; inp.focus(); return; }
+    ok.disabled = true; ok.textContent = '…'; msg.textContent = '';
+    try {
+      const r = await fetch(`/api/my-leaves/${id}`, {
+        method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pin }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok) { loadMyLeaves(); return; } // shows ⏳ Awaiting Approval, or drops the row (owner)
+      msg.textContent = d.error || 'Could not cancel. Try again.';
+    } catch { msg.textContent = 'Network error. Try again.'; }
+    inp.value = ''; inp.focus();
+    ok.disabled = false; ok.textContent = 'OK';
+  };
+  ok.onclick = send;
+  inp.onkeydown = e => { if (e.key === 'Enter') send(); if (e.key === 'Escape') restore(); };
 }
