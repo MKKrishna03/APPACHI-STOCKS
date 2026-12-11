@@ -462,7 +462,9 @@ function showLeaveModal() {
   loadMyLeaves();
 }
 
-// ── Leave day picker: big tiles from tomorrow onward (local date, not UTC) ──
+// ── Leave day picker: big tiles from today onward (local date, not UTC) ──
+// Today is offered too (owner's choice) — the server reassigns today's stocks
+// straight away and still refuses it if they have Morning Cleaning today.
 let _leaveDayCount = 21, _myLeaveDates = new Set();
 function _ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function _renderLeaveDays() {
@@ -471,19 +473,19 @@ function _renderLeaveDays() {
   const picked = document.getElementById('leaveDate')?.value || '';
   const base = new Date(); base.setHours(12, 0, 0, 0);
   let html = '', lastMonth = -1;
-  for (let i = 1; i <= _leaveDayCount; i++) {
+  for (let i = 0; i <= _leaveDayCount; i++) {
     const d = new Date(base); d.setDate(base.getDate() + i);
     const ymd = _ymd(d), booked = _myLeaveDates.has(ymd), on = ymd === picked, sun = d.getDay() === 0;
     if (d.getMonth() !== lastMonth) { // month label row
       lastMonth = d.getMonth();
-      html += `<div style="grid-column:1/-1;font-size:12px;font-weight:800;color:#d4af37;letter-spacing:.06em;text-transform:uppercase;margin:${i === 1 ? '0' : '6px'} 0 0">${d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div>`;
+      html += `<div style="grid-column:1/-1;font-size:12px;font-weight:800;color:#d4af37;letter-spacing:.06em;text-transform:uppercase;margin:${i === 0 ? '0' : '6px'} 0 0">${d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div>`;
     }
-    const tag = i === 1 ? 'TOMORROW' : d.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
+    const tag = i === 0 ? 'TODAY' : i === 1 ? 'TOMORROW' : d.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase();
     html += `<button type="button" ${booked ? 'disabled' : ''} onclick="_leavePick('${ymd}')"
       style="padding:9px 2px 8px;border-radius:10px;font-family:inherit;cursor:${booked ? 'default' : 'pointer'};text-align:center;line-height:1.15;
         border:${on ? '2px solid #d4af37' : '1px solid #222d3d'};background:${on ? 'linear-gradient(135deg,#d4af37,#9c7c1a)' : booked ? '#0d1117' : '#1a2230'};
         color:${on ? '#0d1117' : booked ? '#4b5563' : sun ? '#ff8a80' : '#e6edf3'}">
-      <div style="font-size:${i === 1 ? '9.5px' : '10.5px'};font-weight:800;letter-spacing:.04em">${tag}</div>
+      <div style="font-size:${i === 1 ? '9.5px' : '10.5px'};font-weight:800;letter-spacing:.04em;${i === 0 && !on ? 'color:#d4af37' : ''}">${tag}</div>
       <div style="font-size:22px;font-weight:800;margin:2px 0 1px">${d.getDate()}</div>
       <div style="font-size:10.5px;font-weight:700;opacity:.8">${booked ? 'Booked' : d.toLocaleDateString('en-IN', { month: 'short' })}</div>
     </button>`;

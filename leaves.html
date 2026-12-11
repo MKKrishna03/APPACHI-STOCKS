@@ -620,18 +620,20 @@ function renderSelfDays() {
   const box = document.getElementById('self-days'); if (!box) return;
   const base = new Date(); base.setHours(12, 0, 0, 0);
   let html = '', lastMonth = -1;
-  for (let i = 1; i <= selfDayCount; i++) {
+  // From today onward — today is offered too (owner's choice); the server
+  // still refuses it if they have Morning Cleaning today.
+  for (let i = 0; i <= selfDayCount; i++) {
     const d = new Date(base); d.setDate(base.getDate() + i);
     const ymd = selfYmd(d), booked = selfBooked.has(ymd), on = selfDays.has(ymd), sun = d.getDay() === 0;
     if (d.getMonth() !== lastMonth) {
       lastMonth = d.getMonth();
-      html += `<div style="grid-column:1/-1;font-size:12px;font-weight:800;color:var(--accent,#d4af37);letter-spacing:.06em;text-transform:uppercase;margin-top:${i === 1 ? 0 : 6}px">${d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div>`;
+      html += `<div style="grid-column:1/-1;font-size:12px;font-weight:800;color:var(--accent,#d4af37);letter-spacing:.06em;text-transform:uppercase;margin-top:${i === 0 ? 0 : 6}px">${d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</div>`;
     }
     html += `<button type="button" ${booked ? 'disabled' : ''} onclick="toggleSelfDay('${ymd}')"
       style="padding:9px 2px 8px;border-radius:10px;font-family:inherit;cursor:${booked ? 'default' : 'pointer'};text-align:center;line-height:1.15;
         border:${on ? '2px solid #d4af37' : '1px solid var(--border,#222d3d)'};background:${on ? 'linear-gradient(135deg,#d4af37,#9c7c1a)' : booked ? 'transparent' : 'var(--panel-elev,#1a2230)'};
         color:${on ? '#0d1117' : booked ? 'var(--text-dim,#6b7280)' : sun ? '#e0564d' : 'var(--text,#e6edf3)'};opacity:${booked ? .55 : 1}">
-      <div style="font-size:10px;font-weight:800;letter-spacing:.04em">${i === 1 ? t('tomorrowTag') : d.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase()}</div>
+      <div style="font-size:10px;font-weight:800;letter-spacing:.04em;${i === 0 && !on ? 'color:#d4af37' : ''}">${i === 0 ? t('todayTag') : i === 1 ? t('tomorrowTag') : d.toLocaleDateString('en-IN', { weekday: 'short' }).toUpperCase()}</div>
       <div style="font-size:22px;font-weight:800;margin:2px 0 1px">${d.getDate()}</div>
       <div style="font-size:10.5px;font-weight:700;opacity:.8">${booked ? t('bookedTag') : d.toLocaleDateString('en-IN', { month: 'short' })}</div>
     </button>`;
