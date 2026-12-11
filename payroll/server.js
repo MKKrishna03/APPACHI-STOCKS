@@ -152,6 +152,11 @@ let dbReady = false;
           declared_at TIMESTAMPTZ DEFAULT NOW(), declared_by TEXT,
           edited_at TIMESTAMPTZ, edited_by TEXT)`);
 
+      // Monthly Incentive split method per month ('daily' | 'monthly') — toggle by the month name
+      await pool.query(`CREATE TABLE IF NOT EXISTS incentive_month_mode (
+          month VARCHAR PRIMARY KEY, mode VARCHAR NOT NULL DEFAULT 'daily',
+          updated_at TIMESTAMPTZ DEFAULT NOW(), updated_by TEXT)`);
+
       // Monthly Incentive (/incentive.html): who is eligible, set by the owner
       await pool.query(`
         CREATE TABLE IF NOT EXISTS incentive_eligibility (
@@ -3100,15 +3105,28 @@ app.delete('/api/incentive/sales-day/:date/:kind', async (req, res) => {
 //   staff who don't earn that day are simply left out, so the others get more. Driver gets nothing.
 const INC_GROUPS = [['sales_backend', ['Sales', 'Backend'], 'pct_sales_backend'], ['supervisor', ['Supervisor'], 'pct_supervisor']];
 const r2 = n => Math.round(n * 100) / 100;
+// Per-month split method (toggle next to the month name, owner):
+//   'daily'   — a day's team share goes only to those present (P) that day (the original rule)
+//   'monthly' — leave days are paid too: the share goes to everyone in the team who gets
+//               incentive this month, so everyone in a team ends with the same total.
+//               A minor-mistake day still pays ₹0; the whole-month ₹0 rules stay.
+const INC_MODES = ['daily', 'monthly'];
+async function getIncentiveMode(month) {
+  const r = await pool.query('SELECT mode FROM incentive_month_mode WHERE month=$1', [month]);
+  return INC_MODES.includes(r.rows[0]?.mode) ? r.rows[0].mode : 'daily';
+}
 async function computeIncentiveLive(month) {
   const [yr, mo] = month.split('-').map(Number);
-  const [att, settings, sd] = await Promise.all([
+  const [att, settings, sd, mode] = await Promise.all([
     computeIncentiveAttendance(month),
     getIncentiveSettings(),
     pool.query(`SELECT to_char(sale_date,'YYYY-MM-DD') d, gold_sale, silver_sale, sale_detail, sale_file, gold_return, silver_return, return_detail, return_file
                 FROM incentive_sales_day WHERE sale_date >= $1 AND sale_date < ($1::date + INTERVAL '1 month') ORDER BY sale_date`, [`${month}-01`]),
+    getIncentiveMode(month),
   ]);
   const dim = att.days_in_month;
+  // monthly: present OR on leave both earn; daily: present only
+  const worksDay = (x, day) => mode === 'monthly' || x.codes[day - 1] === 'P';
   const staff = att.staff.map(x => ({ ...x, days: Array(dim).fill(0), gold_days: Array(dim).fill(0), silver_days: Array(dim).fill(0), total: 0 }));
   const days = [];
   for (const row of sd.rows) {
@@ -3131,7 +3149,7 @@ async function computeIncentiveLive(month) {
         for (const [gk, roles, pk] of INC_GROUPS) {
           const share = poolAmt * settings[pk] / 100;
           const earners = staff.filter(x => x.result === 'OK' && roles.includes(x.role) && x[metal]
-            && x.codes[day - 1] === 'P' && !x.minor_days.includes(day));
+            && worksDay(x, day) && !x.minor_days.includes(day));
           // Everyone in the team gets the SAME amount: share ÷ earners, rounded UP to the paisa
           // (owner's rule — the few extra paise are paid on top of the pool)
           const paise = Math.round(share * 100);
@@ -3151,7 +3169,7 @@ async function computeIncentiveLive(month) {
     x.silver_total = r2(x.silver_days.reduce((a, b) => a + b, 0));
     x.total = r2(x.days.reduce((a, b) => a + b, 0));
   }
-  return { month, days_in_month: dim, leave_limit: att.leave_limit, minor_allowed: att.minor_allowed, settings, days, staff };
+  return { month, mode, days_in_month: dim, leave_limit: att.leave_limit, minor_allowed: att.minor_allowed, settings, days, staff };
 }
 
 // ── Monthly Incentive: DECLARED (locked) months ─────────────────────────────
@@ -3179,6 +3197,32 @@ async function saveDeclared(month, data, who, replace) {
      RETURNING month`, [month, JSON.stringify(data), total, staff_paid, who]);
   return r.rows.length > 0;
 }
+
+// GET /api/incentive/mode?month= — that month's split (a declared month: the one it was declared with)
+app.get('/api/incentive/mode', async (req, res) => {
+  const month = String(req.query.month || '');
+  if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
+  try {
+    const d = await pool.query(`SELECT data->>'mode' AS mode FROM incentive_monthly_declared WHERE month=$1`, [month]);
+    if (d.rows.length) return res.json({ mode: d.rows[0].mode || 'daily', declared: true });
+    res.json({ mode: await getIncentiveMode(month), declared: false });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+// PUT /api/incentive/mode {month, mode} — Daily / Monthly split for one month (owner).
+// A declared month keeps its saved figures, so it must be unlocked first.
+app.put('/api/incentive/mode', async (req, res) => {
+  if (!isOwnerReq(req)) return res.status(403).json({ error: 'Only the owner can change this' });
+  const month = String((req.body || {}).month || ''), mode = String((req.body || {}).mode || '');
+  if (!MONTH_RE.test(month) || !INC_MODES.includes(mode)) return res.status(400).json({ error: 'month and mode (daily / monthly) required' });
+  try {
+    const d = await pool.query('SELECT 1 FROM incentive_monthly_declared WHERE month=$1', [month]);
+    if (d.rows.length) return res.status(409).json({ error: 'This month is declared. Unlock it in Dashboard → History first, then change it and declare again.' });
+    await pool.query(`INSERT INTO incentive_month_mode (month, mode, updated_by) VALUES ($1,$2,$3)
+                      ON CONFLICT (month) DO UPDATE SET mode=EXCLUDED.mode, updated_at=NOW(), updated_by=EXCLUDED.updated_by`,
+      [month, mode, whoOf(req)]);
+    res.json({ success: true, mode });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
 
 // GET /api/incentive/declared — History list (newest first)
 app.get('/api/incentive/declared', async (req, res) => {

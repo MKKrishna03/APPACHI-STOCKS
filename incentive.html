@@ -502,6 +502,12 @@
   .paygrid thead .tot { z-index: 3; }
   .paygrid td.z { color: color-mix(in srgb, var(--text-dim) 45%, transparent); }
   .paygrid td.L { color: #e5534b; font-weight: 700; font-size: 11px; }
+  .paygrid td.Lp { background: color-mix(in srgb, #e5534b 8%, transparent); }
+  .paygrid td.Lp sup { margin-left: 2px; color: #e5534b; font-size: 9px; font-weight: 800; }
+  .modeseg { margin-left: 14px; align-self: center; }
+  .modeseg button { height: 30px; padding: 0 14px; font-weight: 700; }
+  .modeseg button.on[data-mode="monthly"] { color: var(--accent); }
+  .modeseg.ro button { cursor: default; }
   .paygrid td.M { color: #e8a33d; font-weight: 700; font-size: 11px; }
   .paygrid .nmc b { display: block; font-size: 13px; }
   .paygrid .nmc small { display: block; font-size: 11px; color: var(--text-dim); }
@@ -684,6 +690,9 @@
       <div class="mname">
         <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4"/></svg>
         <span><small>Incentive month</small><b id="mTitle"></b></span>
+        <span class="seg modeseg" id="modeSeg" title="Daily: a day's share goes only to staff present that day. Monthly: leave days are paid too — everyone in a team gets the same total.">
+          <button type="button" data-mode="daily" class="on">Daily</button><button type="button" data-mode="monthly">Monthly</button>
+        </span>
       </div>
       <span class="decltag" id="declTag" hidden></span>
       <button type="button" class="save chg" id="declBtn" hidden><svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>Declare month</button>
@@ -1114,6 +1123,8 @@ function openMonth(m) {
   $('mTitle').textContent = monName(m);
   $('declNote').hidden = true;
   setDeclState(m, declMap.get(m) || null);   // corrected by the Calculation load / History list
+  setModeSeg('daily', false);
+  api('/payroll/api/incentive/mode?month=' + m).then(r => { if (m === month) setModeSeg(r.mode, r.declared); }).catch(() => {});
   history.replaceState(null, '', '#' + m);
   $('pick').hidden = true; $('monthView').hidden = false;
   $('backHome').hidden = true;          // inside a month: use the Dashboard button instead
@@ -1573,6 +1584,7 @@ addEventListener('resize', fitTables);
 function renderCalc() {
   const C = calc, [y, mo] = month.split('-').map(Number), dim = C.days_in_month;
   setDeclState(month, C.declared);
+  setModeSeg(C.mode || 'daily', !!C.declared);
   $('declNote').hidden = !C.declared;
   if (C.declared) $('declNote').innerHTML = `🔒 <b>Declared ${esc(fmtWhen(C.declared.declared_at))}</b>${C.declared.edited_at ? ` · edited ${esc(fmtWhen(C.declared.edited_at))}` : ''} — these are the saved figures. New uploads, penalties or Rate / Percentage changes will not change them. To update: Dashboard → History → Re-declare.`;
   const byDay = new Map(C.days.map(x => [x.day, x]));
@@ -1596,6 +1608,9 @@ function renderCalc() {
   const head = `<thead><tr><th class="nmc srt${calSort.k === 'name' ? ' on' : ''}" data-sort="name" title="Sort by name">Staff<span class="ar">${arrow('name')}</span></th><th class="tot srt${calSort.k === 'total' ? ' on' : ''}" data-sort="total" title="Sort by total">Total<span class="ar">${arrow('total')}</span></th>${Array.from({ length: dim }, (_, i) => `<th class="dh ${byDay.get(i + 1)?.has_sale ? '' : 'nosale'}" data-day="${i + 1}" title="${esc(dname(i + 1))} — click for summary">${i + 1}</th>`).join('')}</tr></thead>`;
   const cell = (x, i) => {
     const v = x[key][i], has = byDay.get(i + 1)?.has_sale, c = x.codes[i];
+    // Monthly split pays leave days too — amount shown with a small L so the attendance stays visible
+    const lv = c === 'LR' || c === 'LU' || (c && c.startsWith('H')) || !c;
+    if (v > 0 && lv) return `<td class="Lp" title="${c && c.startsWith('H') ? 'Half day' : c ? 'Leave' : 'Not marked'} — paid (Monthly split)">${v.toFixed(2)}<sup>${c && c.startsWith('H') ? '½' : 'L'}</sup></td>`;
     if (v > 0) return `<td>${v.toFixed(2)}</td>`;
     if (!has) return '<td class="z">·</td>';
     if (c === 'LR' || c === 'LU') return '<td class="L">L</td>';
@@ -1992,6 +2007,28 @@ $('dHist').addEventListener('click', async ev => {
     }
     await afterDeclChange(m);
   } catch (err) { toast('Failed: ' + err.message, true); }
+});
+
+// Daily / Monthly split toggle next to the month name (saved per month; owner only)
+let modeNow = 'daily', modeLocked = false;
+function setModeSeg(mode, locked) {
+  modeNow = mode; modeLocked = locked;
+  $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.mode === mode));
+  $('modeSeg').classList.toggle('ro', !isOwner || locked);
+}
+$('modeSeg').addEventListener('click', async ev => {
+  const b = ev.target.closest('[data-mode]'); if (!b || b.dataset.mode === modeNow || !month) return;
+  if (!isOwner) return toast('Only the owner can change this', true);
+  if (modeLocked) return toast(monName(month) + ' is declared — unlock it in Dashboard → History first', true);
+  const mode = b.dataset.mode;
+  if (!confirm(mode === 'monthly'
+    ? `Switch ${monName(month)} to MONTHLY?\n\nLeave days are paid too: each day's share goes to everyone in the team who gets incentive this month, so everyone in a team ends with the same total.`
+    : `Switch ${monName(month)} back to DAILY?\n\nA day's share goes only to the staff present that day — leave days pay ₹0.`)) return;
+  try {
+    await api('/payroll/api/incentive/mode', { method: 'PUT', body: JSON.stringify({ month, mode }) });
+    setModeSeg(mode, false); toast(`${monName(month)}: ${mode === 'monthly' ? 'Monthly' : 'Daily'} split`);
+    if (tab === 'cal') loadCalc();
+  } catch (err) { toast('Not changed: ' + err.message, true); }
 });
 
 // Edit popup: Gold / Silver amount per person for a declared month
