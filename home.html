@@ -232,6 +232,10 @@
       const viaTab = ownTab[k] && !pages.includes(k) && pages.includes(k + '_me') && pages.includes('stocks');
       const ok = !me.waiting && (k === 'stocks' ? !!stocksIn : pages.includes(k) || viaTab);
       if (viaTab) { a.href = ownTab[k]; const sub = a.querySelector('.choice-sub'); if (sub) sub.textContent = ownSub[k]; }
+      // staff on a phone: MONTHLY INCENTIVE is always their own view, even with the full tick
+      if (k === 'incentive' && ok && (isNative || matchMedia('(max-width: 700px)').matches)) {
+        a.href = ownTab.incentive; const sub = a.querySelector('.choice-sub'); if (sub) sub.textContent = ownSub.incentive;
+      }
       if (k === 'stocks' && stocksIn) a.href = stocksIn[1];
       a.hidden = !ok; if (ok) shown++;
     });

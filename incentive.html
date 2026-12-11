@@ -2250,6 +2250,8 @@ $('showOff').onchange = () => staff && render();
     const me = await r.json();
     if (me.role !== 'OWNER' && !(me.pages || []).includes('incentive')) return location.replace('/home.html');
     isOwner = me.role === 'OWNER';
+    // staff on a phone get only their own incentive (no staff lists or pickers)
+    if (!isOwner && (window.Capacitor?.isNativePlatform?.() || matchMedia('(max-width: 700px)').matches)) return location.replace('/?section=incentive');
   } catch { return location.replace('/login.html'); }
   loadDeclList();
   $('app').classList.add('ready');

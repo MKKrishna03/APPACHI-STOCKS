@@ -1412,7 +1412,9 @@ function renderIncentive(d) {
   let x = d.me;
   // owner: one dropdown — "All staff" (everyone's total) or one person's days
   const pick = document.getElementById('incPick');
-  if (d.staff) {
+  const ownerView = !!d.staff && (window._authUser || {}).role === 'OWNER';
+  if (!ownerView) pick.style.display = 'none';   // staff never get a staff picker
+  if (ownerView) {
     if (_incPick && !d.staff.some(s => s.employee_id === _incPick)) _incPick = '';
     pick.style.display = '';
     pick.innerHTML = '<option value="">All staff</option>' + d.staff.map(s =>
