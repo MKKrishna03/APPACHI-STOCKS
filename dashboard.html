@@ -303,6 +303,7 @@ html.nav-min .mobile-nav .mnav-btn:not(.nav-keep){display:none!important}
 .inc-row b{font-family:'Space Grotesk',monospace;font-variant-numeric:tabular-nums;color:var(--text)}
 .inc-row.lv b{color:var(--text-dim);font-weight:600;font-family:inherit;font-size:13px}
 .inc-row.cut b{color:#a371f7}
+.inc-row.tap{cursor:pointer}.inc-row.tap:active{background:var(--panel-elev)}.inc-row.tap span{color:var(--text)}
 .inc-row.tot{border-bottom:0;background:color-mix(in srgb,var(--accent) 10%,transparent);font-size:16px}
 .inc-row.tot span{color:var(--text);font-weight:800}.inc-row.tot b{color:var(--accent);font-size:19px}
 .sal-search-wrap{position:relative;margin-bottom:16px}
@@ -1363,7 +1364,7 @@ function switchDashSection(section) {
 /* ── Incentive tab: own Monthly Incentive — month total on top, date → amount
    one under another, total at the end. Staff are locked to their own ID
    server-side (/api/my-incentive); the OWNER gets a staff picker. ── */
-let _incMonth = null, _incPick = '', _incBound = false, _incSeq = 0;
+let _incMonth = null, _incPick = '', _incBound = false, _incSeq = 0, _incData = null;
 const _incEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _incRs = n => '₹' + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const _incMonName = m => { const [y, mo] = m.split('-').map(Number); return new Date(y, mo - 1, 1).toLocaleString('en-IN', { month: 'long', year: 'numeric' }); };
@@ -1374,7 +1375,13 @@ function initIncentiveTab() {
     _incBound = true;
     document.getElementById('incPrev').onclick = () => { if (_incMonth) loadIncentive(_incShift(_incMonth, -1)); };
     document.getElementById('incNext').onclick = () => { if (_incMonth) loadIncentive(_incShift(_incMonth, 1)); };
-    document.getElementById('incPick').onchange = ev => { _incPick = ev.target.value; loadIncentive(_incMonth); };
+    // owner: switching staff uses the data already loaded — instant, no reload
+    document.getElementById('incPick').onchange = ev => { _incPick = ev.target.value; if (_incData) renderIncentive(_incData); };
+    // owner's "All staff" list: tap a name to open their days
+    document.getElementById('incBody').addEventListener('click', ev => {
+      const r = ev.target.closest('[data-emp]'); if (!r || !_incData) return;
+      _incPick = r.dataset.emp; renderIncentive(_incData); window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
   loadIncentive(_incMonth);
 }
@@ -1384,13 +1391,12 @@ async function loadIncentive(month) {
   body.className = 'sal-empty'; body.innerHTML = 'Loading&hellip;';
   const q = new URLSearchParams();
   if (month) q.set('month', month);
-  if (_incPick) q.set('employee_id', _incPick);
   try {
     const r = await fetch('/api/my-incentive?' + q);
     const d = await r.json().catch(() => ({}));
     if (seq !== _incSeq) return;
     if (!r.ok) { body.textContent = d.error || 'Could not load the incentive.'; return; }
-    _incMonth = d.month;
+    _incMonth = d.month; _incData = d;
     renderIncentive(d);
   } catch {
     if (seq === _incSeq) body.textContent = 'Network error — pull down or reopen to try again.';
@@ -1402,20 +1408,34 @@ function renderIncentive(d) {
   document.getElementById('incMon').textContent = 'Incentive for ' + _incMonName(d.month);
   document.getElementById('incPrev').disabled = d.month <= d.min_month;
   document.getElementById('incNext').disabled = d.month >= d.max_month;
-  // owner: pick any eligible staff
+  const body = document.getElementById('incBody');
+  let x = d.me;
+  // owner: one dropdown — "All staff" (everyone's total) or one person's days
   const pick = document.getElementById('incPick');
   if (d.staff) {
+    if (_incPick && !d.staff.some(s => s.employee_id === _incPick)) _incPick = '';
     pick.style.display = '';
-    pick.innerHTML = '<option value="">Choose staff…</option>' + d.staff.map(s =>
+    pick.innerHTML = '<option value="">All staff</option>' + d.staff.map(s =>
       `<option value="${_incEsc(s.employee_id)}">${_incEsc(s.name)} — ${_incEsc(_incRs(s.total))}</option>`).join('');
-    pick.value = _incPick && d.staff.some(s => String(s.employee_id) === _incPick) ? _incPick : '';
+    pick.value = _incPick;
+    x = _incPick ? d.staff.find(s => s.employee_id === _incPick) : null;
+    if (!x) {
+      const all = d.staff.reduce((a, s) => a + (Number(s.total) || 0), 0);
+      document.getElementById('incTotal').textContent = _incRs(all);
+      document.getElementById('incSub').textContent = `All staff · ${d.staff.filter(s => s.total > 0).length} paid${d.declared ? ' · 🔒 Final' : ''}`;
+      body.className = 'inc-list';
+      body.innerHTML = (d.staff.length ? d.staff.map(s =>
+        `<div class="inc-row tap" data-emp="${_incEsc(s.employee_id)}"><span>${_incEsc(s.name)}</span><b>${_incRs(s.total)} ›</b></div>`).join('')
+        : '<div class="inc-row lv"><span>No eligible staff this month</span><b></b></div>')
+        + `<div class="inc-row tot"><span>Total</span><b>${_incRs(all)}</b></div>`;
+      return;
+    }
   }
-  const x = d.me, body = document.getElementById('incBody');
   if (!x) {
-    document.getElementById('incTotal').textContent = d.staff ? _incRs(d.staff.reduce((a, s) => a + (Number(s.total) || 0), 0)) : '—';
-    document.getElementById('incSub').textContent = d.staff ? `All staff · ${d.staff.length} eligible` : '';
+    document.getElementById('incTotal').textContent = '—';
+    document.getElementById('incSub').textContent = '';
     body.className = 'sal-empty';
-    body.textContent = d.staff ? 'Choose a staff above to see their days.' : 'You are not in the Monthly Incentive for this month.';
+    body.textContent = 'You are not in the Monthly Incentive for this month.';
     return;
   }
   document.getElementById('incTotal').textContent = _incRs(x.total);

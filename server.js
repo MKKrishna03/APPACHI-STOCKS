@@ -2326,25 +2326,21 @@ app.get('/api/my-incentive', async (req, res) => {
     const C = await r.json().catch(() => ({}));
     if (!r.ok) return res.status(r.status).json({ error: C.error || `Payroll service error (HTTP ${r.status})` });
     const eligible = (C.staff || []).filter(x => x.eligible);
+    const saleDays = new Set((C.days || []).filter(d => d.has_sale).map(d => d.day));
+    const view = x => ({
+      employee_id: String(x.employee_id).trim(), name: x.alias || x.name, role: x.role, result: x.result,
+      total: x.total, gold_total: x.gold_total, silver_total: x.silver_total,
+      pct_cut: x.pct_cut || 0, cut_amt: x.cut_amt || 0,
+      days: x.days.map((amt, i) => ({ day: i + 1, amount: amt, code: x.codes[i] || '', penalty: (x.minor_days || []).includes(i + 1) }))
+                  .filter(d => saleDays.has(d.day)),
+    });
     const x = eligible.find(s => String(s.employee_id).trim() === targetId);
-    const nm = s => s.alias || s.name;
-    const out = {
+    res.json({
       month, min_month: minMonth, max_month: maxMonth, declared: !!C.declared, mode: C.mode || 'daily',
-      staff: isOwner ? eligible.map(s => ({ employee_id: s.employee_id, name: nm(s), total: s.total }))
-                          .sort((a, b) => a.name.localeCompare(b.name)) : undefined,
-      me: null,
-    };
-    if (x) {
-      const saleDays = new Set((C.days || []).filter(d => d.has_sale).map(d => d.day));
-      out.me = {
-        employee_id: x.employee_id, name: nm(x), role: x.role, result: x.result,
-        total: x.total, gold_total: x.gold_total, silver_total: x.silver_total,
-        pct_cut: x.pct_cut || 0, cut_amt: x.cut_amt || 0,
-        days: x.days.map((amt, i) => ({ day: i + 1, amount: amt, code: x.codes[i] || '', penalty: (x.minor_days || []).includes(i + 1) }))
-                    .filter(d => saleDays.has(d.day)),
-      };
-    }
-    res.json(out);
+      // owner: every eligible staff in one go, so switching staff is instant (no refetch)
+      staff: isOwner ? eligible.map(view).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name)) : undefined,
+      me: x ? view(x) : null,
+    });
   } catch (err) {
     res.status(502).json({ error: 'Could not reach the payroll service. Please try again in a moment.' });
   }
