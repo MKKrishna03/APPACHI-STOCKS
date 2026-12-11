@@ -788,6 +788,20 @@ async function fetchEmployees(activeOnly, month) {
   };
 })();
 
+// ── BANK SLIP NAME (owner's rule: every bank slip prints the passbook name) ──
+// bank_name = the staff's name as in their bank passbook (Employee → Name in bank).
+// Only when it's empty does a slip fall back to the payroll name — and
+// warnNoBankName() then tells the owner who is missing so it can be filled in.
+window.bankSlipName = function (r) {
+  return String((r && (r.bank_name || r.employee_name || r.name)) || '').trim();
+};
+window.warnNoBankName = function (rows) {
+  const miss = (rows || []).filter(r => !String((r && r.bank_name) || '').trim())
+    .map(r => String(r.employee_name || r.name || r.employee_id || '').trim()).filter(Boolean);
+  if (!miss.length || typeof showToast !== 'function') return;
+  showToast(`No passbook name for ${miss.length} staff: ${miss.slice(0, 6).join(', ')}${miss.length > 6 ? '…' : ''} — their payroll name is printed. Add it in Employee → Name in bank.`, 'warning');
+};
+
 // ── BANK SLIP DATE PICKER ───────────────────────────────────────────────────
 // Asks which date to print on a bank slip (defaults to tomorrow — slips are
 // usually handed to the bank the next day) and writes "Date: DD.MM.YYYY" into

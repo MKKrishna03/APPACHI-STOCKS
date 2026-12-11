@@ -412,6 +412,7 @@
 
   function renderBankSlip() {
     const bankRows = incData.filter(r => r.mop === 'CUB' || r.mop === 'BANK');
+    warnNoBankName(bankRows);
     const tbody    = document.getElementById('bank_slip_body');
     const tfoot    = document.getElementById('bank_slip_foot');
     tbody.innerHTML = '';
@@ -424,7 +425,7 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td>${r.bank_name || r.employee_name || r.name}</td>
+        <td>${bankSlipName(r)}</td>
         <td>${r.account_number || '—'}</td>
         <td>₹${net.toLocaleString()}</td>
       `;

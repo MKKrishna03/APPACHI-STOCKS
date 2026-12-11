@@ -748,6 +748,7 @@
     setSlipDate(new Date());
 
     const bankRows = histData.filter(r => r.mop === 'CUB' || r.mop === 'BANK');
+    warnNoBankName(bankRows);
     const tbody = document.getElementById('payroll_slip_body');
     const tfoot = document.getElementById('payroll_slip_foot');
     tbody.innerHTML = '';
@@ -760,7 +761,7 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td>${r.bank_name || r.employee_name}</td>
+        <td>${bankSlipName(r)}</td>
         <td>${r.account_number || '—'}</td>
         <td>₹${amt.toLocaleString()}</td>
       `;

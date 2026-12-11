@@ -983,8 +983,10 @@
     }));
     const slipRows = _pendingMode === 'print'
       ? _pendingRows.filter(r => r.mop === 'BANK').map(r => ({
-          // passbook name (bank_name) first — same as the salary bank slip
-          name:           r.emp ? (r.emp.bank_name || r.emp.employee_name) : r.employee_id,
+          // passbook name (bank_name) first — same as every bank slip
+          name:           r.emp ? bankSlipName(r.emp) : r.employee_id,
+          bank_name:      r.emp ? (r.emp.bank_name || '') : '',
+          employee_name:  r.emp ? r.emp.employee_name : r.employee_id,
           account_number: r.emp ? (r.emp.account_number || '') : '',
           amount:         r.amount
         }))
@@ -1349,7 +1351,9 @@
     const slipRows = bankEntries.map(a => {
       const emp = employees.find(e => String(e.employee_id) === String(a.employee_id));
       return {
-        name:           emp ? (emp.bank_name || emp.employee_name) : String(a.employee_id),   // passbook name first
+        name:           emp ? bankSlipName(emp) : String(a.employee_id),   // passbook name first
+        bank_name:      emp ? (emp.bank_name || '') : '',
+        employee_name:  emp ? emp.employee_name : String(a.employee_id),
         account_number: emp ? (emp.account_number || '') : '',
         amount:         parseFloat(a.amount) || 0
       };
@@ -1363,6 +1367,7 @@
   // ── BANK SLIP ─────────────────────────────────────────────────────────────
 
   function renderBankSlipAdv(slipRows, month, date) {
+    warnNoBankName(slipRows);
     let dateDisplay = '';
     if (date) {
       const [y, m, d] = date.slice(0, 10).split('-');

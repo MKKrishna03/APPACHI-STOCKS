@@ -395,6 +395,7 @@
 
   function renderBankSlip() {
     const bankRows = currentRows.filter(r => r.included && isBankMop(r));
+    warnNoBankName(bankRows);
     const tbody = document.getElementById('bank_slip_body');
     const tfoot = document.getElementById('bank_slip_foot');
     tbody.innerHTML = '';
@@ -407,7 +408,7 @@
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${i + 1}</td>
-        <td>${r.bank_name || r.employee_name}</td>
+        <td>${bankSlipName(r)}</td>
         <td>${r.account_number || '—'}</td>
         <td>₹${net.toLocaleString()}</td>
       `;
