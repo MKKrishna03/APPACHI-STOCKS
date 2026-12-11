@@ -143,6 +143,15 @@ let dbReady = false;
           id SERIAL PRIMARY KEY, kind VARCHAR NOT NULL, month VARCHAR NOT NULL, employee_id VARCHAR NOT NULL,
           amount NUMERIC(12,2) DEFAULT 0, data JSONB NOT NULL, UNIQUE (kind, month, employee_id))`);
 
+      // Declared (locked) Monthly Incentive months — the whole month's result as it
+      // stood when declared; every page reads this instead of recalculating, until the
+      // owner edits it, re-declares it or unlocks it in History (Dashboard)
+      await pool.query(`CREATE TABLE IF NOT EXISTS incentive_monthly_declared (
+          month VARCHAR PRIMARY KEY, data JSONB NOT NULL,
+          total NUMERIC(12,2) DEFAULT 0, staff_paid INT DEFAULT 0,
+          declared_at TIMESTAMPTZ DEFAULT NOW(), declared_by TEXT,
+          edited_at TIMESTAMPTZ, edited_by TEXT)`);
+
       // Monthly Incentive (/incentive.html): who is eligible, set by the owner
       await pool.query(`
         CREATE TABLE IF NOT EXISTS incentive_eligibility (
@@ -3091,7 +3100,7 @@ app.delete('/api/incentive/sales-day/:date/:kind', async (req, res) => {
 //   staff who don't earn that day are simply left out, so the others get more. Driver gets nothing.
 const INC_GROUPS = [['sales_backend', ['Sales', 'Backend'], 'pct_sales_backend'], ['supervisor', ['Supervisor'], 'pct_supervisor']];
 const r2 = n => Math.round(n * 100) / 100;
-async function computeIncentive(month) {
+async function computeIncentiveLive(month) {
   const [yr, mo] = month.split('-').map(Number);
   const [att, settings, sd] = await Promise.all([
     computeIncentiveAttendance(month),
@@ -3144,6 +3153,100 @@ async function computeIncentive(month) {
   }
   return { month, days_in_month: dim, leave_limit: att.leave_limit, minor_allowed: att.minor_allowed, settings, days, staff };
 }
+
+// ── Monthly Incentive: DECLARED (locked) months ─────────────────────────────
+// A declared month is read from its saved copy everywhere (Calculation, Dashboard,
+// trend, Excel, My Money) — new uploads, penalties or Rate/Percentage changes no
+// longer move it. Only the owner changes it: edit amounts, re-declare, or unlock.
+const isOwnerReq = req => !!(req.session && req.session.role === 'OWNER');
+const declInfo = r => ({ declared_at: r.declared_at, declared_by: r.declared_by, edited_at: r.edited_at, edited_by: r.edited_by });
+async function computeIncentive(month) {
+  const r = await pool.query('SELECT data, declared_at, declared_by, edited_at, edited_by FROM incentive_monthly_declared WHERE month=$1', [month]);
+  if (r.rows.length) return { ...r.rows[0].data, declared: declInfo(r.rows[0]) };
+  return { ...(await computeIncentiveLive(month)), declared: null };
+}
+const declTotals = data => ({
+  total: r2(data.staff.reduce((a, x) => a + (Number(x.total) || 0), 0)),
+  staff_paid: data.staff.filter(x => Number(x.total) > 0).length,
+});
+async function saveDeclared(month, data, who, replace) {
+  const { total, staff_paid } = declTotals(data);
+  const r = await pool.query(
+    `INSERT INTO incentive_monthly_declared (month, data, total, staff_paid, declared_by) VALUES ($1,$2,$3,$4,$5)
+     ON CONFLICT (month) DO ${replace
+       ? 'UPDATE SET data=EXCLUDED.data, total=EXCLUDED.total, staff_paid=EXCLUDED.staff_paid, declared_at=NOW(), declared_by=EXCLUDED.declared_by, edited_at=NULL, edited_by=NULL'
+       : 'NOTHING'}
+     RETURNING month`, [month, JSON.stringify(data), total, staff_paid, who]);
+  return r.rows.length > 0;
+}
+
+// GET /api/incentive/declared — History list (newest first)
+app.get('/api/incentive/declared', async (req, res) => {
+  try {
+    const r = await pool.query(`SELECT month, total, staff_paid, declared_at, declared_by, edited_at, edited_by
+                                FROM incentive_monthly_declared ORDER BY month DESC`);
+    res.json(r.rows.map(x => ({ ...x, total: Number(x.total) })));
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+// POST /api/incentive/declared {month} — declare: save the month as it stands now
+app.post('/api/incentive/declared', async (req, res) => {
+  if (!isOwnerReq(req)) return res.status(403).json({ error: 'Only the owner can declare a month' });
+  const month = String((req.body || {}).month || '');
+  if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
+  try {
+    const ok = await saveDeclared(month, await computeIncentiveLive(month), whoOf(req), false);
+    if (!ok) return res.status(409).json({ error: 'This month is already declared. Use Re-declare in History to update it.' });
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+// POST /api/incentive/declared/:month/redeclare — replace the saved copy with today's figures
+app.post('/api/incentive/declared/:month/redeclare', async (req, res) => {
+  if (!isOwnerReq(req)) return res.status(403).json({ error: 'Only the owner can re-declare a month' });
+  const month = String(req.params.month || '');
+  if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
+  try {
+    await saveDeclared(month, await computeIncentiveLive(month), whoOf(req), true);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+// PUT /api/incentive/declared/:month {changes:[{employee_id, gold_total, silver_total}]} — edit amounts
+// The first edit keeps the declared figure in x.declared_amt so History can show "was ₹…".
+app.put('/api/incentive/declared/:month', async (req, res) => {
+  if (!isOwnerReq(req)) return res.status(403).json({ error: 'Only the owner can edit a declared month' });
+  const month = String(req.params.month || '');
+  const changes = Array.isArray((req.body || {}).changes) ? req.body.changes : [];
+  if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
+  try {
+    const r = await pool.query('SELECT data FROM incentive_monthly_declared WHERE month=$1', [month]);
+    if (!r.rows.length) return res.status(404).json({ error: 'This month is not declared' });
+    const data = r.rows[0].data;
+    const byId = new Map(data.staff.map(x => [String(x.employee_id).trim(), x]));
+    for (const c of changes) {
+      const x = byId.get(String(c.employee_id || '').trim());
+      const g = Number(c.gold_total), s = Number(c.silver_total);
+      if (!x || !(g >= 0) || !(s >= 0)) return res.status(400).json({ error: 'Each amount must be 0 or more' });
+      if (!x.declared_amt) x.declared_amt = { gold_total: x.gold_total, silver_total: x.silver_total, total: x.total };
+      x.gold_total = r2(g); x.silver_total = r2(s); x.total = r2(g + s);
+      const o = x.declared_amt;
+      if (o.gold_total === x.gold_total && o.silver_total === x.silver_total) delete x.declared_amt;   // back to declared figure
+    }
+    const { total, staff_paid } = declTotals(data);
+    await pool.query(`UPDATE incentive_monthly_declared SET data=$2, total=$3, staff_paid=$4, edited_at=NOW(), edited_by=$5 WHERE month=$1`,
+      [month, JSON.stringify(data), total, staff_paid, whoOf(req)]);
+    res.json({ success: true, total, staff_paid });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+// DELETE /api/incentive/declared/:month — unlock (back to live figures)
+app.delete('/api/incentive/declared/:month', async (req, res) => {
+  if (!isOwnerReq(req)) return res.status(403).json({ error: 'Only the owner can unlock a month' });
+  const month = String(req.params.month || '');
+  if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
+  try {
+    await pool.query('DELETE FROM incentive_monthly_declared WHERE month=$1', [month]);
+    res.json({ success: true });
+  } catch (err) { res.status(500).json({ error: err.message }); }
+});
+
 app.get('/api/incentive/calc', async (req, res) => {
   const month = String(req.query.month || '');
   if (!MONTH_RE.test(month)) return res.status(400).json({ error: 'month must be YYYY-MM' });
