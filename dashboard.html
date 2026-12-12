@@ -726,7 +726,9 @@ html.nav-min .mobile-nav .mnav-btn:not(.nav-keep){display:none!important}
         <span class="inc-hero-val" id="incTotal">—</span>
         <span class="inc-hero-sub" id="incSub"></span>
       </div>
-      <select class="inc-pick" id="incPick" style="display:none" aria-label="Staff"></select>
+      <!-- shown/hidden through this wrapper only: in the app, push-native.js swaps the <select>
+           for its own button and keeps the real one hidden — never toggle the select itself -->
+      <div id="incPickWrap" style="display:none"><select class="inc-pick" id="incPick" aria-label="Staff"></select></div>
       <div id="incBody" class="sal-empty">Loading&hellip;</div>
     </div>
 
@@ -1413,10 +1415,9 @@ function renderIncentive(d) {
   // owner: one dropdown — "All staff" (everyone's total) or one person's days
   const pick = document.getElementById('incPick');
   const ownerView = !!d.staff && (window._authUser || {}).role === 'OWNER';
-  if (!ownerView) pick.style.display = 'none';   // staff never get a staff picker
+  document.getElementById('incPickWrap').style.display = ownerView ? '' : 'none';   // staff never get a staff picker
   if (ownerView) {
     if (_incPick && !d.staff.some(s => s.employee_id === _incPick)) _incPick = '';
-    pick.style.display = '';
     pick.innerHTML = '<option value="">All staff</option>' + d.staff.map(s =>
       `<option value="${_incEsc(s.employee_id)}">${_incEsc(s.name)} — ${_incEsc(_incRs(s.total))}</option>`).join('');
     pick.value = _incPick;
