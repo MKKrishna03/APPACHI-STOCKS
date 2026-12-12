@@ -8052,9 +8052,12 @@ app.get('/api/admin/staff-streaks', async (req, res) => {
   if (req.session.role !== 'OWNER') return res.status(403).json({ error: 'Owner only' });
   try {
     const r = await db.execute(
-      `SELECT s.alias, s.progress_percent, COALESCE(e.is_active,1) AS is_active
+      // only staff who are working now — disabled (HOLD), LEFT, or no longer in
+      // Staff Master (removed / renamed) keep their saved streak but are not listed
+      `SELECT s.alias, s.progress_percent, 1 AS is_active
        FROM streak_state s
-       LEFT JOIN employees e ON COALESCE(e.alias_name, e.name) = s.alias
+       JOIN employees e ON COALESCE(e.alias_name, e.name) = s.alias
+       WHERE COALESCE(e.is_active,1) = 1 AND (e.leaving_date IS NULL OR e.leaving_date = '')
        ORDER BY s.progress_percent DESC, s.alias ASC`
     );
     res.json(r.rows.map(row => ({
