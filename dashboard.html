@@ -286,7 +286,7 @@ body{min-height:100%;width:100%;overflow-x:hidden;background:var(--bg);color:var
 html.sec-salary #stocksSection,html.sec-sales #stocksSection,html.sec-incentive #stocksSection{display:none}
 html.sec-salary #salarySection,html.sec-sales #salesSection,html.sec-incentive #incentiveSection{display:block}
 /* ── Incentive section (own Monthly Incentive: date → amount, total) ── */
-/* bottom bar there: only Home + Settings, none of the Stocks buttons */
+/* Incentive + Salary (Payroll) screens: bottom bar only Home + Settings, none of the Stocks buttons */
 html.nav-min .mobile-nav .mnav-btn:not(.nav-keep){display:none!important}
 .inc-hero{display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:14px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));background:color-mix(in srgb,var(--accent) 8%,var(--panel));margin-bottom:14px}
 .inc-hero-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -572,7 +572,7 @@ html.nav-min .mobile-nav .mnav-btn:not(.nav-keep){display:none!important}
   }
 }
 </style>
-<script>(function(){var s=new URLSearchParams(location.search).get('section');if(s==='salary'||s==='sales'||s==='incentive')document.documentElement.classList.add('sec-'+s);if(s==='incentive')document.documentElement.classList.add('nav-min');})();</script>
+<script>(function(){var s=new URLSearchParams(location.search).get('section');if(s==='salary'||s==='sales'||s==='incentive')document.documentElement.classList.add('sec-'+s);if(s==='incentive'||s==='salary')document.documentElement.classList.add('nav-min');})();</script>
 </head>
 <body>
 <div class="app">
@@ -1351,7 +1351,7 @@ function switchDashSection(section) {
   document.getElementById('salarySection').style.display = section === 'salary' ? 'block' : 'none';
   document.getElementById('salesSection').style.display  = section === 'sales'  ? 'block' : 'none';
   document.getElementById('incentiveSection').style.display = section === 'incentive' ? 'block' : 'none';
-  document.documentElement.classList.toggle('nav-min', section === 'incentive');
+  document.documentElement.classList.toggle('nav-min', section === 'incentive' || section === 'salary');
   if (section === 'incentive') initIncentiveTab();
   if (section === 'salary') {
     // Payroll is a separate free-tier Render service that sleeps when idle —
